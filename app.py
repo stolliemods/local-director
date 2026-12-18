@@ -486,7 +486,7 @@ def comfy_tqdm_meter(n, total, elapsed):
     pct = min(100, int(round(100.0 * n / total)))
     el_s = comfy_tqdm_interval(elapsed)
     if n <= 0 or elapsed <= 0:
-        return f"{pct}% {n}/{total} [{el_s}<?, ?]"
+        return f"{pct}% {n}/{total} [{el_s}<?]"
     rate = n / elapsed  # it/s, used only for ETA
     remaining = (total - n) / rate if n < total else 0.0
     rem_s = comfy_tqdm_interval(remaining)
