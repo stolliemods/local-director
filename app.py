@@ -38,10 +38,13 @@ WORKFLOWS = DATA / "workflows"
 CONFIG_PATH = DATA / "config.json"
 writer.DEBUG_FILE = DATA / "last_reply.txt"
 DEFAULT_H3 = BASE / "default_workflows" / "video_minimax.json"
+# Best-effort flat API stub (not an official Comfy template export): prompt + size for Krea 2 Turbo T2I.
+# Needs local Comfy weights; users replace via Setup → Workflows (Export API). See krea_workflow().
+DEFAULT_KREA = BASE / "default_workflows" / "image_krea.json"
 for _p in (PROJECTS, WORKFLOWS):
     _p.mkdir(parents=True, exist_ok=True)
 
-SLOTS = ["image", "image_ph3", "image_ideogram", "video_ltx", "video_minimax"]
+SLOTS = ["image", "image_ph3", "image_ideogram", "image_krea", "video_ltx", "video_minimax"]
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 VID_EXT = {".mp4", ".webm", ".mov", ".mkv", ".gif"}
 
@@ -622,6 +625,8 @@ def wf_path(slot):
 
 
 def load_wf(slot):
+    if slot == "image_krea":
+        return krea_workflow()[0]
     p = wf_path(slot)
     if not p.exists():
         raise RuntimeError(f"No workflow loaded for '{slot}'. Go to Setup -> Workflows and upload your API-format JSON.")
@@ -782,7 +787,7 @@ def guess_mapping(slot, wf):
             g["width"] = {"node": pn, "field": "width"}
             g["height"] = {"node": pn, "field": "height"}
         return g
-    if slot in ("image", "image_ideogram"):
+    if slot in ("image", "image_ideogram", "image_krea"):
         for i, nid in enumerate(loads[:4]):
             g[f"ref{i + 1}"] = {"node": nid, "field": "image"}
     elif loads:
@@ -817,7 +822,7 @@ def guess_mapping(slot, wf):
                     break
     for nid, n in order:
         inp = n.get("inputs", {})
-        if slot not in ("image", "image_ideogram") and "frames" not in g:
+        if slot not in ("image", "image_ideogram", "image_krea") and "frames" not in g:
             for k in ("length", "frames", "num_frames", "frame_count"):
                 if isint(inp.get(k)):
                     g["frames"] = {"node": nid, "field": k}
@@ -1391,7 +1396,7 @@ def still_inputs(proj, beat):
 
 def image_model():
     m = cfg()["film"].get("image_model")
-    return m if m in ("ph3", "ideogram") else "qwen"
+    return m if m in ("ph3", "ideogram", "krea") else "qwen"
 
 
 def use_image_model():
@@ -1550,6 +1555,42 @@ def h3_workflow():
     if DEFAULT_H3.exists():
         return json.loads(DEFAULT_H3.read_text("utf-8")), "built-in pi-H3 workflow"
     raise RuntimeError("Upload your MiniMax reference-to-video workflow in Setup.")
+
+
+def check_krea_workflow(wf):
+    """Light check: API format, a mappable prompt, and a Save Image node."""
+    if not is_api_format(wf):
+        raise RuntimeError("That doesn't look like an API-format ComfyUI workflow. Use Workflow -> Export (API).")
+    g = guess_mapping("image_krea", wf)
+    if "prompt" not in g:
+        raise RuntimeError("The Krea workflow needs a prompt text field the app can fill in "
+                           "(put PROMPT_HERE in the positive prompt box before exporting).")
+    savers = [n for n in wf.values()
+              if n.get("class_type") in ("SaveImage", "PreviewImage", "SaveImageWebsocket")
+              or str(n.get("class_type", "")).startswith("Save")]
+    if not savers:
+        raise RuntimeError("The Krea workflow needs a Save Image node.")
+
+
+def krea_workflow():
+    """The uploaded Krea workflow if it is usable, otherwise the one shipped with the app.
+
+    Built-in file is a best-effort flat Turbo T2I stub (prompt + size), not an official Comfy
+    template export. Install Krea 2 Turbo weights in Comfy; replace via Setup upload.
+    """
+    p = wf_path("image_krea")
+    if p.exists():
+        wf = json.loads(p.read_text("utf-8"))
+        try:
+            check_krea_workflow(wf)
+            return wf, "your uploaded workflow"
+        except RuntimeError:
+            pass
+    if DEFAULT_KREA.exists():
+        wf = json.loads(DEFAULT_KREA.read_text("utf-8"))
+        check_krea_workflow(wf)
+        return wf, "built-in Krea 2 Turbo workflow"
+    raise RuntimeError("Upload your Krea 2 Turbo image workflow in Setup.")
 
 
 def h3_plan(proj, i):
@@ -1752,7 +1793,7 @@ def api_config():
             c["film"]["ideogram_boxes"] = bool(c["film"].get("ideogram_boxes"))
             c["film"]["ph3_width"] = c["film"]["ph3_width"] // 32 * 32
             c["film"]["ph3_height"] = c["film"]["ph3_height"] // 32 * 32
-            if c["film"].get("image_model") not in ("qwen", "ph3", "ideogram"):
+            if c["film"].get("image_model") not in ("qwen", "ph3", "ideogram", "krea"):
                 c["film"]["image_model"] = "qwen"
             for k in ("width", "height"):
                 c["minimax"][k] = int(c["minimax"].get(k) or 0) // 32 * 32
@@ -2544,12 +2585,30 @@ def api_workflow(slot):
                 h3.check_workflow(wf)
             except RuntimeError as e:
                 raise ApiError(str(e))
+        if slot == "image_krea":
+            try:
+                check_krea_workflow(wf)
+            except RuntimeError as e:
+                raise ApiError(str(e))
         p.write_text(json.dumps(wf), "utf-8")
         c = cfg()
         c["mappings"][slot] = guess_mapping(slot, wf)
         if slot == "video_minimax":
             c["minimax"]["skip_loras"] = []
         save_cfg(c)
+    if slot == "image_krea":
+        try:
+            wf, source = krea_workflow()
+        except RuntimeError:
+            return jsonify({"exists": False, "nodes": [], "mapping": {}, "source": None, "uploaded": False})
+        c = cfg()
+        mapping = c["mappings"].get(slot) or {}
+        if not mapping.get("prompt"):
+            c["mappings"][slot] = guess_mapping(slot, wf)
+            save_cfg(c)
+            mapping = c["mappings"][slot]
+        return jsonify({"exists": True, "nodes": inspect_wf(wf), "mapping": mapping,
+                        "guess": guess_mapping(slot, wf), "source": source, "uploaded": p.exists()})
     if not p.exists():
         return jsonify({"exists": False, "nodes": [], "mapping": {}})
     wf = json.loads(p.read_text("utf-8"))
@@ -2568,7 +2627,10 @@ def api_guess(slot):
 
 @app.route("/api/workflows/<slot>/mapping", methods=["PUT"])
 def api_mapping(slot):
-    wf_path(slot)
+    if slot == "image_krea":
+        krea_workflow()  # ensure a graph exists (built-in or uploaded) before saving maps
+    else:
+        wf_path(slot)
     m = request.get_json(force=True)
     clean = {k: v for k, v in m.items() if isinstance(v, dict) and v.get("node") and v.get("field")}
     c = cfg()

@@ -527,7 +527,7 @@ function wireDrawerResize(){
   });
 }
 function toggleDrawerFull(){drawerPref('full',!drawerPref('full'));applyDrawerLayout()}
-const imgModelName=()=>({ph3:'P-H3',ideogram:'Ideogram'}[S.config&&S.config.film&&S.config.film.image_model]||'Qwen');
+const imgModelName=()=>({ph3:'P-H3',ideogram:'Ideogram',krea:'Krea 2'}[S.config&&S.config.film&&S.config.film.image_model]||'Qwen');
 const loadStill=guard(async()=>{const id=S.open;if(!id||!$('#sPrompt'))return;const r=await api(`/api/projects/${P().id}/beats/${id}/still-prompt`);if(S.open===id&&$('#sPrompt')){$('#sPrompt').textContent=r.prompt||r.problem||'';$('#sPics').innerHTML=(r.pictures?r.pictures.map((n,k)=>`Picture ${k+1}: <b>${esc(n)}</b>`).join(' · ')||'No pictures: text only.':'')+(r.warnings||[]).map(w=>`<div class="warn">${esc(w)}</div>`).join('')}});
 const curBeat=()=>P()&&P().beats.find(b=>b.id===S.open);
 const CARD=[['positions','Who is where'],['just_happened','What just happened'],['emotion','Emotion underneath'],['key_object','Key object / action']];
@@ -796,6 +796,7 @@ const WF=[
  {slot:'image',title:'Image workflow (Qwen-Image 2.1)',roles:[['prompt','Prompt text'],['ref1','Reference image 1'],['ref2','Reference image 2'],['ref3','Reference image 3'],['ref4','Reference image 4'],['width','Width'],['height','Height']]},
  {slot:'image_ph3',title:'Image workflow (P-H3 image)',roles:[['prompt','Prompt text'],['ref1','Picture 1 (the one being edited)'],['ref2','Picture 2'],['ref3','Picture 3'],['ref4','Picture 4'],['ref5','Picture 5'],['ref6','Picture 6'],['ref7','Picture 7'],['ref8','Picture 8'],['ref9','Picture 9'],['width','Width (optional)'],['height','Height (optional)']]},
  {slot:'image_ideogram',title:'Image workflow (Ideogram)',roles:[['prompt','Prompt text (the box that takes the JSON)'],['ref1','Reference image 1 (only if your workflow has one)'],['ref2','Reference image 2'],['ref3','Reference image 3'],['ref4','Reference image 4'],['width','Width (optional)'],['height','Height (optional)']]},
+ {slot:'image_krea',title:'Image workflow (Krea 2 Turbo)',roles:[['prompt','Prompt text'],['width','Width'],['height','Height'],['ref1','Reference image 1 (only if your workflow has one)'],['ref2','Reference image 2'],['ref3','Reference image 3'],['ref4','Reference image 4']]},
  {slot:'video_ltx',title:'Video workflow — LTX (image → video)',roles:[['prompt','Prompt text'],['image','Start image'],['frames','Frame count'],['width','Width (optional)'],['height','Height (optional)']]}];
 async function renderSetup(){
   const c=S.config=await api('/api/config');const st=S.status||{};const models=(st.llm&&st.llm.models)||[];
@@ -822,8 +823,9 @@ async function renderSetup(){
       <div><label>Still width</label><input id="c_w" type="number" value="${c.film.width}"></div>
       <div><label>Still height</label><input id="c_h" type="number" value="${c.film.height}"></div>
       <div><label>LTX FPS</label><input id="c_fps" type="number" value="${c.film.fps}"></div></div>
-    <label>Image model for the stills</label><select id="c_model"><option value="qwen" ${(c.film.image_model!=='ph3'&&c.film.image_model!=='ideogram')?'selected':''}>Qwen-Image 2.1</option><option value="ph3" ${c.film.image_model==='ph3'?'selected':''}>P-H3 image (MiniMax H3)</option><option value="ideogram" ${c.film.image_model==='ideogram'?'selected':''}>Ideogram (JSON prompt)</option></select>
+    <label>Image model for the stills</label><select id="c_model"><option value="qwen" ${(!c.film.image_model||c.film.image_model==='qwen')?'selected':''}>Qwen-Image 2.1</option><option value="ph3" ${c.film.image_model==='ph3'?'selected':''}>P-H3 image (MiniMax H3)</option><option value="ideogram" ${c.film.image_model==='ideogram'?'selected':''}>Ideogram (JSON prompt)</option><option value="krea" ${c.film.image_model==='krea'?'selected':''}>Krea 2 (Turbo)</option></select>
     <div class="hint">The writer writes each scene’s image prompt for the model you pick here, so choose before you write the scripts. Prompts already written still work with either model.</div>
+    <div class="hint">Krea 2 Turbo is text-to-image: cast <b>Look</b> text (not reference photos) keeps faces consistent. A built-in workflow ships with the app; upload an API export below to replace it. Prefer still sizes about 1024–2048. Install the Krea weights in ComfyUI yourself (Krea AI Community License).</div>
     <div class="row"><div><label>P-H3 width (0 = follow the first picture / workflow)</label><input id="c_pw" type="number" value="${c.film.ph3_width||0}"></div>
       <div><label>P-H3 height (0 = follow the first picture / workflow)</label><input id="c_ph" type="number" value="${c.film.ph3_height||0}"></div></div>
     <div class="hint">P-H3 works best at about 4-8 megapixels. Vertical 9:16: 1536 × 2720 (about 4 MP) or 2176 × 3872 (8 MP). Widescreen: 2720 × 1536. Upload your P-H3 image workflow below (Picture 1 to 9).</div>
@@ -872,8 +874,11 @@ async function renderWf(w){
     let items=[];info.nodes.forEach(n=>n.fields.forEach(f=>{if(okField(role,n,f))items.push({n,f,v:n.id+'|'+f.name})}));
     if(role==='prompt')items.sort((a,b)=>(b.f.pscore||0)-(a.f.pscore||0));
     return `<option value="">— not used —</option>`+items.map(({n,f,v})=>`<option value="${esc(v)}" ${sel===v?'selected':''}>#${esc(n.id)} ${esc(n.title)} · ${esc(f.name)} = ${esc(f.value)}</option>`).join('')};
+  const kreaHint=w.slot==='image_krea'?`<div class="hint">${info.source?`Using <b>${esc(info.source)}</b>. `:''}Built-in is a flat Turbo text-to-image stub (prompt + size), not an official Comfy template. Upload Workflow → Export (API) to replace it. Install Krea weights in Comfy yourself.</div>`:'';
+  const uploadLabel=w.slot==='image_krea'?'Upload a different workflow (API format)':'Upload';
   d.innerHTML=`<b>${w.title}</b> ${info.exists?'<span class="pill ok">loaded</span>':'<span class="pill bad">not loaded</span>'}
-    <div class="actions"><input type="file" accept=".json" id="u_${w.slot}" style="max-width:320px"><button class="b s" onclick="uploadWf('${w.slot}')">Upload</button></div>
+    ${kreaHint}
+    <div class="actions"><input type="file" accept=".json" id="u_${w.slot}" style="max-width:320px"><button class="b s" onclick="uploadWf('${w.slot}')">${uploadLabel}</button></div>
     ${info.exists?`<details open><summary>Which fields should the app fill in?</summary><div class="maps">${w.roles.map(([r,l])=>{const m=info.mapping[r];return `<span>${l}</span><select data-slot="${w.slot}" data-role="${r}">${opts(m?m.node+'|'+m.field:'',r)}</select>`}).join('')}</div>
     <div class="actions"><button class="b s p" onclick="saveMap('${w.slot}')">Save mapping</button><button class="b s" onclick="reguess('${w.slot}')">Auto-detect again</button><span class="hint">Tip: type <b>PROMPT_HERE</b> in your workflow's prompt box before exporting and it is found automatically. Dropdowns only list fields of the right type, best match first.</span></div></details>`:'<div class="hint">Upload the API-format JSON of the workflow you already use.</div>'}`;
 }
