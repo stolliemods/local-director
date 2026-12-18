@@ -2,3 +2,4 @@ flask>=3.0
 requests>=2.31
 imageio-ffmpeg>=0.5
 json-repair>=0.30
+websocket-client>=1.6

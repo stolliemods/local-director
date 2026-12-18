@@ -432,46 +432,164 @@ def comfy_error_text(r):
     return "; ".join(p for p in parts if p) or r.text[:500]
 
 
-def comfy_run(wf, job, timeout=3 * 3600):
-    url = comfy_url()
+def comfy_node_label(wf, nid):
+    """Human title for a Comfy node id (workflow _meta title, else class_type)."""
+    if nid is None or nid == "":
+        return ""
+    n = wf.get(str(nid)) or {}
+    title = ((n.get("_meta") or {}).get("title") or "").strip()
+    return title or n.get("class_type") or f"node {nid}"
+
+
+def comfy_history_result(url, pid, wf_note=""):
+    """Read /history for a prompt: return outputs, or raise on error/empty completion."""
     try:
-        r = requests.post(url + "/prompt", json={"prompt": wf, "client_id": uuid.uuid4().hex}, timeout=30)
+        h = requests.get(f"{url}/history/{pid}", timeout=30).json()
     except requests.ConnectionError:
-        raise RuntimeError(f"Can't reach ComfyUI at {url}. Is it running?")
-    if r.status_code != 200:
-        raise RuntimeError("ComfyUI rejected the workflow: " + comfy_error_text(r))
-    pid = r.json()["prompt_id"]
+        raise RuntimeError("Lost connection to ComfyUI while rendering.")
+    if pid not in h:
+        return None
+    entry = h[pid]
+    st = entry.get("status", {})
+    if st.get("status_str") == "error":
+        msg = "ComfyUI reported an error while running the workflow."
+        for m in st.get("messages", []):
+            if m and m[0] == "execution_error":
+                d = m[1]
+                msg = (f"ComfyUI error in node {d.get('node_id')} ({d.get('node_type')}): "
+                       f"{d.get('exception_message', '').strip()}")
+        raise RuntimeError(msg)
+    if entry.get("outputs"):
+        return entry["outputs"]
+    if st.get("completed"):
+        raise RuntimeError("ComfyUI finished but produced no output. Check the workflow has a Save node."
+                           + (f" {wf_note}" if wf_note else ""))
+    return None
+
+
+def comfy_run(wf, job, timeout=3 * 3600):
+    """Queue a workflow and wait; job message shows current node and step/node progress."""
+    url = comfy_url()
+    client_id = uuid.uuid4().hex
+    total = max(1, len(wf))
     t0 = time.time()
-    while True:
-        if job.get("cancel"):
+    current, finished, prog = None, set(), None  # prog = (value, max) sampler steps
+
+    def paint():
+        el = int(time.time() - t0)
+        clock = f"{el // 60}m {el % 60:02d}s"
+        name = comfy_node_label(wf, current)
+        idx = len(finished) + (1 if current else 0)
+        idx = min(max(idx, 1), total) if (current or finished) else 0
+        if name and prog and prog[1]:
+            job["message"] = f"{name}: {prog[0]} of {prog[1]} — {idx} of {total} · {clock}"
+            job["progress"] = min(0.99, (len(finished) + prog[0] / float(prog[1])) / total)
+        elif name:
+            job["message"] = f"{name} — {idx} of {total} · {clock}"
+            job["progress"] = min(0.99, len(finished) / total)
+        else:
+            job["message"] = f"ComfyUI starting… {clock}"
+
+    def interrupt():
+        try:
+            requests.post(url + "/interrupt", timeout=10)
+        except Exception:
+            pass
+
+    ws = None
+    try:
+        import websocket  # websocket-client
+        ws_url = url.replace("https://", "wss://", 1).replace("http://", "ws://", 1) + f"/ws?clientId={client_id}"
+        ws = websocket.WebSocket()
+        ws.settimeout(1.5)
+        ws.connect(ws_url, timeout=8)
+    except Exception:
+        ws = None
+
+    try:
+        try:
+            r = requests.post(url + "/prompt", json={"prompt": wf, "client_id": client_id}, timeout=30)
+        except requests.ConnectionError:
+            raise RuntimeError(f"Can't reach ComfyUI at {url}. Is it running?")
+        if r.status_code != 200:
+            raise RuntimeError("ComfyUI rejected the workflow: " + comfy_error_text(r))
+        pid = r.json()["prompt_id"]
+        paint()
+
+        if ws is None:
+            while True:
+                if job.get("cancel"):
+                    interrupt()
+                    raise Cancelled()
+                out = comfy_history_result(url, pid)
+                if out is not None:
+                    return out
+                paint()
+                job["message"] = f"ComfyUI rendering… {int(time.time() - t0) // 60}m {int(time.time() - t0) % 60:02d}s"
+                if time.time() - t0 > timeout:
+                    raise RuntimeError("Timed out waiting for ComfyUI.")
+                time.sleep(1.5)
+
+        while True:
+            if job.get("cancel"):
+                interrupt()
+                raise Cancelled()
+            if time.time() - t0 > timeout:
+                raise RuntimeError("Timed out waiting for ComfyUI.")
             try:
-                requests.post(url + "/interrupt", timeout=10)
+                raw = ws.recv()
+            except Exception as e:
+                if type(e).__name__ in ("WebSocketTimeoutException", "timeout") or "timed out" in str(e).lower():
+                    out = comfy_history_result(url, pid)
+                    if out is not None:
+                        return out
+                    paint()
+                    continue
+                out = comfy_history_result(url, pid)
+                if out is not None:
+                    return out
+                raise RuntimeError("Lost connection to ComfyUI while rendering.")
+            if isinstance(raw, (bytes, bytearray)):
+                continue
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                continue
+            typ, data = msg.get("type"), msg.get("data") or {}
+            if data.get("prompt_id") and data.get("prompt_id") != pid:
+                continue
+            if typ == "executing":
+                nid = data.get("node")
+                if current is not None and current != nid:
+                    finished.add(str(current))
+                if nid is None:
+                    out = comfy_history_result(url, pid)
+                    if out is not None:
+                        return out
+                    raise RuntimeError("ComfyUI finished but produced no output. Check the workflow has a Save node.")
+                current, prog = nid, None
+                paint()
+            elif typ == "progress":
+                if data.get("node") is not None:
+                    current = data.get("node")
+                prog = (int(data.get("value") or 0), int(data.get("max") or 0))
+                paint()
+            elif typ == "execution_error":
+                d = data
+                raise RuntimeError(
+                    f"ComfyUI error in node {d.get('node_id')} ({d.get('node_type')}): "
+                    f"{(d.get('exception_message') or '').strip()}" or "ComfyUI reported an error while running the workflow.")
+            elif typ == "execution_success":
+                out = comfy_history_result(url, pid)
+                if out is not None:
+                    return out
+                raise RuntimeError("ComfyUI finished but produced no output. Check the workflow has a Save node.")
+    finally:
+        if ws is not None:
+            try:
+                ws.close()
             except Exception:
                 pass
-            raise Cancelled()
-        try:
-            h = requests.get(f"{url}/history/{pid}", timeout=30).json()
-        except requests.ConnectionError:
-            raise RuntimeError("Lost connection to ComfyUI while rendering.")
-        if pid in h:
-            entry = h[pid]
-            st = entry.get("status", {})
-            if st.get("status_str") == "error":
-                msg = "ComfyUI reported an error while running the workflow."
-                for m in st.get("messages", []):
-                    if m and m[0] == "execution_error":
-                        d = m[1]
-                        msg = f"ComfyUI error in node {d.get('node_id')} ({d.get('node_type')}): {d.get('exception_message', '').strip()}"
-                raise RuntimeError(msg)
-            if entry.get("outputs"):
-                return entry["outputs"]
-            if st.get("completed"):
-                raise RuntimeError("ComfyUI finished but produced no output. Check the workflow has a Save node.")
-        el = int(time.time() - t0)
-        job["message"] = f"ComfyUI rendering... {el // 60}m {el % 60:02d}s"
-        if time.time() - t0 > timeout:
-            raise RuntimeError("Timed out waiting for ComfyUI.")
-        time.sleep(1.5)
 
 
 def fetch_output(outputs, kind):
