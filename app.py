@@ -500,24 +500,24 @@ def comfy_run(wf, job, timeout=3 * 3600):
     current, finished, prog = None, set(), None  # prog = (value, max) sampler steps
 
     def paint():
-        el = int(time.time() - t0)
-        clock = f"{el // 60}m {el % 60:02d}s"
+        # Elapsed time lives in the jobs-bar header (client tick from job["started"]);
+        # keep messages to node / step progress only.
         name = comfy_node_label(wf, current)
         quiet = comfy_node_quiet_progress(wf, current)
         idx = len(finished) + (1 if current else 0)
         idx = min(max(idx, 1), total) if (current or finished) else 0
         if name and prog and prog[1] and not quiet:
-            job["message"] = f"{name}: {prog[0]} of {prog[1]} — {idx} of {total} · {clock}"
+            job["message"] = f"{name}: {prog[0]} of {prog[1]} — {idx} of {total}"
             job["progress"] = min(0.99, (len(finished) + prog[0] / float(prog[1])) / total)
         elif name:
             # VHS Video Combine etc.: one stage line; still drive the bar from frame progress
-            job["message"] = f"{name} — {idx} of {total} · {clock}"
+            job["message"] = f"{name} — {idx} of {total}"
             if prog and prog[1]:
                 job["progress"] = min(0.99, (len(finished) + prog[0] / float(prog[1])) / total)
             else:
                 job["progress"] = min(0.99, len(finished) / total)
         else:
-            job["message"] = f"ComfyUI starting… {clock}"
+            job["message"] = "ComfyUI starting…"
 
     def interrupt():
         try:
@@ -554,7 +554,7 @@ def comfy_run(wf, job, timeout=3 * 3600):
                 if out is not None:
                     return out
                 paint()
-                job["message"] = f"ComfyUI rendering… {int(time.time() - t0) // 60}m {int(time.time() - t0) % 60:02d}s"
+                job["message"] = "ComfyUI rendering…"
                 if time.time() - t0 > timeout:
                     raise RuntimeError("Timed out waiting for ComfyUI.")
                 time.sleep(1.5)
@@ -2307,11 +2307,11 @@ def api_beat(pid, bid):
                 if k in ("dialogue", "action", "camera", "sound", "link", "wardrobe", "prompt_override") \
                         and b.get(k) != v:
                     changed = True
+                if k == "selected_image" and v != b.get("selected_image") and "still_ok" not in body:
+                    b["still_ok"] = False
                 b[k] = v
                 if k == "refs":
                     b["refs_manual"] = True
-                if k == "selected_image" and v != b.get("selected_image") and "still_ok" not in body:
-                    b["still_ok"] = False
                 if k == "seconds":
                     try:
                         b["seconds"] = max(2, min(30, int(float(v)))) if str(v).strip() else ""
@@ -2365,6 +2365,9 @@ def api_beat_media_delete(pid, bid):
             b["images"].remove(fn)
             if b["selected_image"] == fn:
                 b["selected_image"] = b["images"][-1] if b["images"] else None
+                b["still_ok"] = False  # selection changed or cleared — needs a fresh OK
+            if not b.get("selected_image"):
+                b["still_ok"] = False
             (media_dir(pid, "images") / fn).unlink(missing_ok=True)
         else:
             b["videos"] = [v for v in b["videos"] if v["file"] != fn]
@@ -2398,6 +2401,7 @@ def api_upload_image(pid, bid):
         b = find_beat(p, bid)
         b["images"].append(name)
         b["selected_image"] = name
+        b["still_ok"] = False  # new picture needs a fresh OK
         b["use_still"] = True
         if b.get("link") == "continue":
             b["link"] = "new_shot"  # a picture you chose replaces the previous clip's last frame
