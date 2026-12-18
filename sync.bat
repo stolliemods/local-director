@@ -16,17 +16,17 @@ if not defined DST set "DST=C:\Users\cheyn\Downloads\local-director-main\local-d
 if not exist "%SRC%\app.py" (
   echo ERROR: Source is not Local Director - missing app.py:
   echo   %SRC%
-  exit /b 1
+  goto :fail
 )
 if not exist "%DST%\" (
   echo ERROR: Destination folder not found:
   echo   %DST%
-  exit /b 1
+  goto :fail
 )
 if not exist "%DST%\app.py" (
   echo ERROR: Destination does not look like Local Director - missing app.py:
   echo   %DST%
-  exit /b 1
+  goto :fail
 )
 
 echo.
@@ -40,17 +40,17 @@ REM Root app files only (no /MIR — never wipe destination-only folders)
 robocopy "%SRC%" "%DST%" ^
   *.py requirements.txt start.bat sync.bat README.md LICENSE .gitignore "Local Director_ How it works.html" ^
   /XF *.pyc /XD data .venv .git .cursor __pycache__ /NFL /NDL /NJH /NJS /NC /NS
-call :rc %ERRORLEVEL% "root files" || exit /b 1
+call :rc %ERRORLEVEL% "root files" || goto :fail
 
 robocopy "%SRC%\static" "%DST%\static" /E /XD __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NC /NS
-call :rc %ERRORLEVEL% "static\" || exit /b 1
+call :rc %ERRORLEVEL% "static\" || goto :fail
 
 robocopy "%SRC%\default_workflows" "%DST%\default_workflows" /E /XD __pycache__ /NFL /NDL /NJH /NJS /NC /NS
-call :rc %ERRORLEVEL% "default_workflows\" || exit /b 1
+call :rc %ERRORLEVEL% "default_workflows\" || goto :fail
 
 if exist "%SRC%\docs\" (
   robocopy "%SRC%\docs" "%DST%\docs" /E /XD __pycache__ /NFL /NDL /NJH /NJS /NC /NS
-  call :rc %ERRORLEVEL% "docs\" || exit /b 1
+  call :rc %ERRORLEVEL% "docs\" || goto :fail
 )
 
 REM Drop stale bytecode next to synced Python only (leave data\ alone)
@@ -58,7 +58,12 @@ if exist "%DST%\__pycache__\" rd /s /q "%DST%\__pycache__" 2>nul
 
 echo.
 echo Done. Restart the test copy (start.bat) if it is running.
+pause
 exit /b 0
+
+:fail
+pause
+exit /b 1
 
 :rc
 REM robocopy: 0-7 = success with varying copy counts; 8+ = failure
