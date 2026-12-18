@@ -120,11 +120,17 @@ def _stream(url, body, headers, name, read_line, idle, notify=None, cancelled=No
             text.append(piece or "")
             thought += len(thinking or "")
             finish = done or finish
-            if notify and time.time() - shown > 2:
+            if notify and time.time() - shown > 1:
                 shown = time.time()
                 n = sum(map(len, text))
-                state = f"{n:,} characters written" if n else ("model is thinking" if thought else "waiting")
-                notify(f"{name}: {state} ({int(shown - started)}s)")
+                approx_tokens = (n + thought) // 4
+                if n:
+                    state = f"{n:,} chars written  (~{approx_tokens:,} tokens)"
+                elif thought:
+                    state = f"thinking… {thought:,} chars  (~{approx_tokens:,} tokens)"
+                else:
+                    state = "waiting"
+                notify(f"{name}: {state}  ({int(shown - started)}s)")
     except requests.RequestException:
         raise RuntimeError(f"The connection to {name} stopped (no data for {idle // 60} minutes). Try again.")
     finally:
@@ -205,7 +211,7 @@ def chat(llm, system, user, json_mode=True, notify=None, cancelled=None):
     url = o["url"].rstrip("/")
     if not url.endswith("/v1"):
         url += "/v1"
-    body = {"model": o["model"], "messages": msgs, "temperature": o["temperature"], "max_tokens": 16384,
+    body = {"model": o["model"], "messages": msgs, "temperature": o["temperature"], "max_tokens": 65536,
             "stream": True}
     name = "NVIDIA" if "nvidia" in url else "the writer API"
     if "nemotron" in o["model"].lower():
