@@ -304,7 +304,7 @@ const setsText=o=>Object.entries(o||{}).map(([k,v])=>k+': '+v).join('\n');
 const stagingPlan=guard(async()=>{await api(`/api/projects/${P().id}/staging-plan`,'POST',{});pollJobs()});
 const ST_SIZES=['','establishing wide','wide','medium','medium close-up','close-up','over-the-shoulder','insert'],ST_ANGLES=['','eye level','low angle','high angle','overhead','dutch'];
 const ST_SIDES=['left','centre','right'],ST_DEPTHS=['foreground','midground','background'],ST_FACING=['left','right','camera','away'];
-const stOpts=(a,v)=>a.map(x=>`<option value="${x}" ${x===v?'selected':''}>${x||'(not set)'}</option>`).join('');
+const stOpts=(a,v,tips)=>a.map(x=>{const tip=(tips&&x&&tips[x])||'';return `<option value="${x}" ${tip?`title="${esc(tip)}" `:''}${x===v?'selected':''}>${x||'(not set)'}</option>`}).join('');
 function renderStory(){
   const p=P(),clip=p.clip_seconds,est=Math.round(p.duration_sec/clip);
   $('#main').innerHTML=`
@@ -505,8 +505,8 @@ function drawFields(){
         <div><label>Clip length</label><select data-f="seconds"><option value="" ${b.seconds?'':'selected'}>Default (${P().clip_seconds} s)</option>${ST_SECS.map(v=>`<option value="${v}" ${+b.seconds===v?'selected':''}>${v} s</option>`).join('')}</select></div></div>
       ${(()=>{const w=(b.dialogue||'').split('\n').map(l=>l.includes(':')?l.split(':').slice(1).join(':'):l).join(' ').split(/\s+/).filter(Boolean).length,need=Math.round(w/2.2),have=beatSecs(b);return need>have+1?`<div class="warn">The dialogue takes about ${need} s to say, but this clip is ${have} s. Make the clip longer or split the scene (Tools, Split long dialogue).</div>`:(w?`<div class="hint">Dialogue is about ${need} s of speech.</div>`:'')})()}</div></details>
     <details class="dacc" data-dk="shot" ${op('shot',false)}><summary>Shot &amp; staging <span class="sum">${esc(tagText(b))}</span></summary><div class="dbody">
-      <div class="row"><div><label>Size</label><select data-f="shot_size">${stOpts(ST_SIZES,b.shot_size||'')}</select></div><div><label>Angle</label><select data-f="angle">${stOpts(ST_ANGLES,b.angle||'')}</select></div>
-        <div><label>Type</label><select data-f="shot_type">${stOpts(ST_TYPES,b.shot_type||'')}</select></div><div><label>Camera move</label><select data-f="move">${stOpts(ST_MOVES,b.move||'')}</select></div></div>
+      <div class="row"><div><label>Size</label><select data-f="shot_size" title="${esc(TIP_SIZE[b.shot_size]||'Shot size')}">${stOpts(ST_SIZES,b.shot_size||'',TIP_SIZE)}</select></div><div><label>Angle</label><select data-f="angle" title="${esc(TIP_ANGLE[b.angle]||'Camera angle')}">${stOpts(ST_ANGLES,b.angle||'',TIP_ANGLE)}</select></div>
+        <div><label>Type</label><select data-f="shot_type" title="${esc(TIP_TYPE[b.shot_type]||'Shot type')}">${stOpts(ST_TYPES,b.shot_type||'',TIP_TYPE)}</select></div><div><label>Camera move</label><select data-f="move" title="${esc(TIP_MOVE[b.move]||'Camera move')}">${stOpts(ST_MOVES,b.move||'',TIP_MOVE)}</select></div></div>
     ${Object.keys(b.blocking||{}).length?`<label>Who is where. The same in every shot of the scene; a change carries on to the later shots</label>${Object.entries(b.blocking).map(([n,x])=>`<div class="row" data-block="${esc(n)}"><div><label>${esc(n)}</label><select data-bk="side">${stOpts(ST_SIDES,x.side)}</select></div><div><label>Depth</label><select data-bk="depth">${stOpts(ST_DEPTHS,x.depth)}</select></div><div><label>Facing</label><select data-bk="facing">${stOpts(ST_FACING,x.facing)}</select></div><div><label>Pose</label><input data-bk="pose" value="${esc(x.pose||'')}"></div></div>`).join('')}`:''}
       <label>Camera (free text, added to the video prompt)</label><input data-f="camera" value="${esc(b.camera)}">
       <label>Sound</label><input data-f="sound" value="${esc(b.sound)}"></div></details>
@@ -611,11 +611,49 @@ function copyP(k){navigator.clipboard.writeText(curBeat()[k]);toast2('Copied.')}
 
 /* ---------- LOOK: shot tags, accordions ---------- */
 const ABBR={'establishing wide':'EWS','wide':'WS','medium':'MS','medium close-up':'MCU','close-up':'CU','over-the-shoulder':'OTS','insert':'INS'};
+const TIP_SIZE={
+  'establishing wide':'EWS — Establishing wide shot: shows the whole place so the audience knows where we are',
+  'wide':'WS — Wide shot: people visible in their surroundings',
+  'medium':'MS — Medium shot: about waist-up; good for conversation',
+  'medium close-up':'MCU — Medium close-up: chest and face; closer for emotion',
+  'close-up':'CU — Close-up: face fills the frame; use on the emotional peak',
+  'over-the-shoulder':'OTS — Over-the-shoulder: looking past one person at another',
+  'insert':'INS — Insert: a detail or object that matters to the story'};
+const TIP_ANGLE={
+  'eye level':'Eye level: camera at the subject’s eye height (neutral)',
+  'low angle':'Low angle: camera looks up; can make someone feel powerful',
+  'high angle':'High angle: camera looks down; can make someone feel smaller',
+  'overhead':'Overhead: straight down from above',
+  'dutch':'Dutch angle: tilted frame; unease or disorientation'};
+const TIP_TYPE={
+  'single':'Single: one person in the frame',
+  'two-shot':'Two-shot: two people framed together in one shot',
+  'group':'Group: three or more people in the frame',
+  'over-the-shoulder':'Over-the-shoulder: framed past one person looking at another',
+  'point of view':'Point of view: what a character sees through their eyes',
+  'insert':'Insert: a detail or object cutaway'};
+const TIP_MOVE={
+  'static':'Static: camera does not move',
+  'push in':'Push in: camera moves slowly toward the subject',
+  'pull out':'Pull out: camera moves away from the subject',
+  'pan left':'Pan left: camera turns left',
+  'pan right':'Pan right: camera turns right',
+  'tilt up':'Tilt up: camera tips upward',
+  'tilt down':'Tilt down: camera tips downward',
+  'tracking':'Tracking: camera follows someone as they move',
+  'handheld':'Handheld: slight shake; panic or urgency',
+  'crane up':'Crane up: camera rises',
+  'orbit':'Orbit: camera circles around the subject'};
 const ST_TYPES=['','single','two-shot','group','over-the-shoulder','point of view','insert'];
 const ST_MOVES=['','static','push in','pull out','pan left','pan right','tilt up','tilt down','tracking','handheld','crane up','orbit'];
 const beatSecs=b=>{const v=parseInt(b.seconds);return v>=2&&v<=30?v:P().clip_seconds};
 const ST_SECS=[3,4,5,6,8,10,12,15,20];
-const tagChips=b=>[b.seconds?`<i class="tg t">${esc(b.seconds)} s</i>`:'',b.shot_size?`<i class="tg">${esc(ABBR[b.shot_size]||b.shot_size)}</i>`:'',b.angle&&b.angle!=='eye level'?`<i class="tg">${esc(b.angle)}</i>`:'',b.shot_type?`<i class="tg t">${esc(b.shot_type)}</i>`:'',b.move&&b.move!=='static'?`<i class="tg m">${esc(b.move)}</i>`:''].join('');
+const tipAttr=t=>t?` title="${esc(t)}"`:'';
+const tagChips=b=>[b.seconds?`<i class="tg t" title="Clip length: ${esc(String(b.seconds))} seconds">${esc(b.seconds)} s</i>`:'',
+  b.shot_size?`<i class="tg"${tipAttr(TIP_SIZE[b.shot_size]||b.shot_size)}>${esc(ABBR[b.shot_size]||b.shot_size)}</i>`:'',
+  b.angle&&b.angle!=='eye level'?`<i class="tg"${tipAttr(TIP_ANGLE[b.angle]||b.angle)}>${esc(b.angle)}</i>`:'',
+  b.shot_type?`<i class="tg t"${tipAttr(TIP_TYPE[b.shot_type]||b.shot_type)}>${esc(b.shot_type)}</i>`:'',
+  b.move&&b.move!=='static'?`<i class="tg m"${tipAttr(TIP_MOVE[b.move]||b.move)}>${esc(b.move)}</i>`:''].join('');
 const tagText=b=>[ABBR[b.shot_size]||b.shot_size,b.angle,b.shot_type,b.move].filter(Boolean).join(' · ');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return {}}},set(k,o,v){try{const s=store.get(k);s[o]=v;localStorage.setItem(k,JSON.stringify(s))}catch(e){}}};
 const ACC_OPEN=new Set(['story','writer','music','film']);
