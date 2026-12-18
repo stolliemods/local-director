@@ -1457,6 +1457,20 @@ def still_plan(proj, beat):
         files, names = ideogram_inputs(proj, beat)
         prompt = ideogram.for_model(beat["image_prompt"], style, bool(film.get("ideogram_boxes")))
         return files, list(names), False, prompt
+    if image_model() == "krea":
+        # v1 Turbo T2I: text only (Look + wardrobe). No reference packing, no still-follow chain.
+        film = cfg()["film"]
+        prompt = beat["image_prompt"].strip()
+        if beat.get("wardrobe", "").strip() and beat["wardrobe"].strip().lower() not in prompt.lower():
+            prompt = f"{prompt} Clothing, exactly: {beat['wardrobe'].strip().rstrip('.')}."
+        stage = staging.text(proj, beat)
+        if stage and stage.lower() not in prompt.lower():
+            prompt = f"{prompt} {stage}"
+        if film.get("append_style", True) and proj.get("style_bible", "").strip():
+            style = ph3img.shorten(ph3img.clean(proj["style_bible"]))
+            if style and style.lower() not in prompt.lower():
+                prompt = f"{prompt} {style}".strip()
+        return [], [], False, prompt
     if image_model() == "ph3":
         files, names, follows = ph3_inputs(proj, beat)
         film = cfg()["film"]
@@ -1512,8 +1526,9 @@ def job_image(pid, bid, count, after=None):
             if not beat["image_prompt"].strip():
                 raise RuntimeError("This scene has no image prompt yet.")
             job["progress"] = k / count
-            job["message"] = f"Uploading references (take {k + 1}/{count})"
             rfiles, _labels, _follows, prompt = still_plan(proj, beat)
+            job["message"] = (f"Uploading references (take {k + 1}/{count})" if rfiles
+                              else f"Preparing prompt (take {k + 1}/{count})")
             uploaded = [upload_file(f) for f in rfiles]
             if image_model() == "ideogram":
                 if not wf_path("image_ideogram").exists():
@@ -1525,6 +1540,10 @@ def job_image(pid, bid, count, after=None):
                     raise RuntimeError("Upload your P-H3 image workflow in Setup first (Image model -> P-H3 image).")
                 wf = build_workflow("image_ph3", prompt, refs=uploaded, width=film.get("ph3_width") or None,
                                     height=film.get("ph3_height") or None)
+            elif image_model() == "krea":
+                ensure_krea_mapping()
+                wf = build_workflow("image_krea", prompt, width=film.get("width") or None,
+                                    height=film.get("height") or None)
             else:
                 wf = build_workflow("image", prompt, refs=uploaded, width=film["width"], height=film["height"])
             job["message"] = f"Rendering image (take {k + 1}/{count})"
@@ -1591,6 +1610,16 @@ def krea_workflow():
         check_krea_workflow(wf)
         return wf, "built-in Krea 2 Turbo workflow"
     raise RuntimeError("Upload your Krea 2 Turbo image workflow in Setup.")
+
+
+def ensure_krea_mapping():
+    """Make sure Setup mappings exist for the active Krea graph (built-in or uploaded)."""
+    wf, _ = krea_workflow()
+    c = cfg()
+    if not (c["mappings"].get("image_krea") or {}).get("prompt"):
+        c["mappings"]["image_krea"] = guess_mapping("image_krea", wf)
+        save_cfg(c)
+    return c["mappings"]["image_krea"]
 
 
 def h3_plan(proj, i):
@@ -2321,6 +2350,16 @@ def api_still_prompt(pid, bid):
                 warn.append(f"{r['name']} has no Look text in the cast. Ideogram has no photo to copy, so add age, build, "
                             f"hair and face there or {r['name']} will look different in every scene.")
         out["warnings"] = warn
+    elif image_model() == "krea":
+        warn = []
+        for r in proj["refs"]:
+            if r.get("kind") in ("place", "group") or r["id"] not in beat.get("refs", []):
+                continue
+            if not (r.get("look") or "").strip():
+                warn.append(f"{r['name']} has no Look text in the cast. Krea 2 has no photo to copy, so add age, build, "
+                            f"hair and face there or {r['name']} will look different in every scene.")
+        if warn:
+            out["warnings"] = warn
     return jsonify(out)
 
 
@@ -2349,7 +2388,7 @@ def api_images_all(pid):
         if i < start or (only_missing and b["images"]):
             last = None
             continue
-        after = last if b.get("still_follow", True) and image_model() != "ideogram" else None
+        after = last if b.get("still_follow", True) and image_model() not in ("ideogram", "krea") else None
         j = submit("comfy", "image", f"Still, scene {i + 1}", job_image(pid, b["id"], 1, after), pid, b["id"])
         last = j["id"]
         jobs.append(job_public(j))
