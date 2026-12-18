@@ -618,7 +618,43 @@ def comfy_run(wf, job, timeout=3 * 3600):
                 pass
 
 
-def fetch_output(outputs, kind):
+def _output_saver_score(nid, key, filename, kind, wf=None):
+    """Rank Comfy history files: real Save nodes first; mask/preview last.
+
+    Workflows like Just A Prompt Guy emit MaskPreview / PreviewBridge images with
+    higher node ids than Save Image; picking by nid alone returns the mask.
+    """
+    n = (wf or {}).get(str(nid)) or {}
+    ct = (n.get("class_type") or "").lower().replace(" ", "")
+    title = ((n.get("_meta") or {}).get("title") or "").lower()
+    name = (filename or "").lower()
+    slot = (key or "").lower()
+    blob = f"{ct} {title} {name} {slot}"
+    if slot in ("masks", "mask") or "mask" in ct or "mask" in title or "mask" in name:
+        return -8
+    if kind == "image":
+        if ct.startswith("saveimage") or ct in ("saveimage", "saveimagewebsocket"):
+            return 6
+        if ct.startswith("vhs_videocombine") or ct in ("savevideo",):
+            return -2  # video saver when asking for image
+        if "preview" in ct or "preview" in title or "comparer" in ct:
+            return -3
+        return 0
+    # video
+    if ct in ("savevideo",) or ct.startswith("vhs_videocombine") or "videocombine" in ct:
+        return 6
+    if ct.startswith("saveimage"):
+        return -2
+    if "preview" in ct or "preview" in title or "mask" in blob:
+        return -3
+    return 0
+
+
+def fetch_output(outputs, kind, wf=None):
+    """Pick the best image/video file from Comfy history outputs.
+
+    Prefers Save Image / Save Video (or VHS combine) over mask and preview nodes.
+    """
     exts = IMG_EXT if kind == "image" else VID_EXT
     cands = []
     for nid, out in outputs.items():
@@ -627,13 +663,20 @@ def fetch_output(outputs, kind):
         for key, files in out.items():
             if not isinstance(files, list):
                 continue
+            if str(key).lower() in ("masks", "mask"):
+                continue
             for f in files:
-                if isinstance(f, dict) and f.get("filename") and Path(f["filename"]).suffix.lower() in exts:
-                    cands.append((0 if f.get("type") == "output" else -1, int(nid) if str(nid).isdigit() else 0, f))
+                if not (isinstance(f, dict) and f.get("filename") and Path(f["filename"]).suffix.lower() in exts):
+                    continue
+                typ = 0 if f.get("type") == "output" else -1
+                saver = _output_saver_score(nid, key, f.get("filename"), kind, wf)
+                nid_n = int(nid) if str(nid).isdigit() else 0
+                cands.append((typ, saver, nid_n, f))
     if not cands:
         raise RuntimeError(f"ComfyUI finished but returned no {kind} file. Does the workflow end in a Save node?")
-    cands.sort(key=lambda c: (c[0], c[1]))
-    f = cands[-1][2]
+    # Prefer: output folder, then saver score, then higher node id as weak tie-break
+    cands.sort(key=lambda c: (c[0], c[1], c[2]))
+    f = cands[-1][3]
     r = requests.get(comfy_url() + "/view", params={"filename": f["filename"], "subfolder": f.get("subfolder", ""),
                                                     "type": f.get("type", "output")}, timeout=300)
     r.raise_for_status()
@@ -1571,7 +1614,7 @@ def job_image(pid, bid, count, after=None):
                 wf = build_workflow("image", prompt, refs=uploaded, width=film["width"], height=film["height"])
             job["message"] = f"Rendering image (take {k + 1}/{count})"
             outs = comfy_run(wf, job)
-            data, ext = fetch_output(outs, "image")
+            data, ext = fetch_output(outs, "image", wf)
             name = f"{bid}_{int(time.time())}_{k}{ext}"
             (media_dir(pid, "images") / name).write_bytes(data)
 
@@ -1714,7 +1757,7 @@ def job_minimax(pid, bid, seconds):
         writer.unload_ollama(cfg()["llm"])
         job["message"] = f"Rendering scene {i + 1}"
         outs = comfy_run(graph, job)
-        data, ext = fetch_output(outs, "video")
+        data, ext = fetch_output(outs, "video", graph)
         name = f"{bid}_minimax_{int(time.time() * 1000)}{ext}"
         (media_dir(pid, "videos") / name).write_bytes(data)
         job["message"] = "Saving the last frame"
@@ -1775,7 +1818,7 @@ def job_video(pid, bid, backend, seconds):
                             seconds=seconds)
         job["message"] = "Rendering video"
         outs = comfy_run(wf, job)
-        data, ext = fetch_output(outs, "video")
+        data, ext = fetch_output(outs, "video", wf)
         name = f"{bid}_{backend}_{int(time.time())}{ext}"
         (media_dir(pid, "videos") / name).write_bytes(data)
 
