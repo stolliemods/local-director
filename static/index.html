@@ -217,6 +217,8 @@ a.b{display:inline-block;text-decoration:none;color:var(--text);border:1px solid
 .bimg .x{position:absolute;right:0;top:-2px;color:#fff;text-shadow:0 0 4px #000}
 .addbody{cursor:pointer;margin:0;display:inline-block;text-align:center;white-space:nowrap;flex:none}
 .bodies .row2{display:flex;gap:6px;align-items:center}.bodies .row2 select{flex:1;min-width:0}
+select.outfit-sel{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.bimg i{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .stillbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:12px 0 6px}.stillbar b{margin-right:4px;font:600 13px Sora,sans-serif}
 </style>
 </head>
@@ -364,12 +366,23 @@ function renderStory(){
 const AGES=['child','teen','young adult','adult','older'];
 const opts=(list,v)=>list.map(([k,t])=>`<option value="${k}" ${v===k?'selected':''}>${t}</option>`).join('');
 const KINDS=[['person','Person'],['group','Group photo (several people)'],['place','Place']],AGEOPTS=AGES.map(a=>[a,a]),WHO=[['','—'],['woman','female'],['man','male']];
+function costumeFor(name){
+  const c=P().costumes||{}, key=Object.keys(c).find(n=>n.toLowerCase()===String(name||'').toLowerCase());
+  return key?c[key]:{};
+}
+function outfitOpts(outfits, selected, lettersFallback){
+  const map=outfits&&Object.keys(outfits).length?outfits:Object.fromEntries((lettersFallback||['A','B','C','D']).map(L=>[L,'']));
+  return Object.entries(map).map(([k,v])=>{
+    const label=v?`${k}: ${v}`:k;
+    return `<option value="${esc(k)}" title="${esc(label)}" ${selected===k?'selected':''}>${esc(label)}</option>`;
+  }).join('');
+}
 function bodiesBox(r){
-  const letters=Object.keys((P().costumes||{})[Object.keys(P().costumes||{}).find(n=>n.toLowerCase()===r.name.toLowerCase())]||{});
+  const outs=costumeFor(r.name), letters=Object.keys(outs);
   const L=letters.length?letters:['A','B','C','D'];
   return `<div class="bodies"><div class="hint" title="Full-length photo in the exact outfit. The headshot gives the face, this photo gives the clothes.">Full-length outfit photos</div>
-    <div class="bimgs">${(r.bodies||[]).map(b=>`<div class="bimg" title="Outfit ${esc(b.outfit||'any')}"><img src="${media('refs',b.file)}"><i>${esc(b.outfit||'any')}</i><button class="x" onclick="delBody('${r.id}','${b.file}')">×</button></div>`).join('')}</div>
-    <div class="row2"><select id="bo_${r.id}" title="Which outfit is this photo?">${L.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="">any outfit</option></select>
+    <div class="bimgs">${(r.bodies||[]).map(b=>{const Ltr=b.outfit||'any', desc=(outs[Ltr]||'');const tip=desc?`Outfit ${Ltr}: ${desc}`:`Outfit ${Ltr}`;return `<div class="bimg" title="${esc(tip)}"><img src="${media('refs',b.file)}"><i title="${esc(tip)}">${esc(desc?`${Ltr}: ${desc}`:Ltr)}</i><button class="x" onclick="delBody('${r.id}','${b.file}')">×</button></div>`}).join('')}</div>
+    <div class="row2"><select id="bo_${r.id}" class="outfit-sel" title="Which outfit is this photo?">${outfitOpts(outs,'',L)}<option value="">any outfit</option></select>
     <label class="b s addbody">+ Add<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="addBody('${r.id}',this)"></label></div></div>`;
 }
 const addBody=guard(async(rid,inp)=>{const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);fd.append('outfit',$('#bo_'+rid).value);S.project=await api(`/api/projects/${P().id}/refs/${rid}/body`,'POST',fd);renderStory();toast2('Full-length photo added. Scenes that wear this outfit now use it for the clothes.')});
@@ -499,7 +512,7 @@ function drawFields(){
       <label>Sound</label><input data-f="sound" value="${esc(b.sound)}"></div></details>
     <details class="dacc" data-dk="look" ${op('look',false)}><summary>Action &amp; look <span class="sum">${esc((b.action||'').slice(0,60))}</span></summary><div class="dbody">
       <label>Action (English; use the cast names)</label><textarea data-f="action" style="min-height:100px">${esc(b.action)}</textarea>
-    ${Object.keys(P().costumes||{}).length?`<label>Outfits in this scene</label><div class="row">${Object.entries(P().costumes).filter(([n])=>(b.characters||[]).some(c=>c.replace(/\(.*?\)/g,'').trim().toLowerCase()===n.toLowerCase())).map(([n,o])=>`<div><label>${esc(n)}</label><select data-outfit="${esc(n)}"><option value="">(none)</option>${Object.entries(o).map(([k,v])=>`<option value="${esc(k)}" title="${esc(v)}" ${((b.outfits||{})[n]===k)?'selected':''}>${esc(k)}: ${esc(v.slice(0,38))}</option>`).join('')}</select></div>`).join('')}</div>`:''}
+    ${Object.keys(P().costumes||{}).length?`<label>Outfits in this scene</label><div class="row">${Object.entries(P().costumes).filter(([n])=>(b.characters||[]).some(c=>c.replace(/\(.*?\)/g,'').trim().toLowerCase()===n.toLowerCase())).map(([n,o])=>`<div><label>${esc(n)}</label><select class="outfit-sel" data-outfit="${esc(n)}"><option value="">(none)</option>${outfitOpts(o,(b.outfits||{})[n]||'')}</select></div>`).join('')}</div>`:''}
       <label>Wardrobe</label><input data-f="wardrobe" value="${esc(b.wardrobe)}">
       <details><summary>Scene card</summary>${CARD.map(([k,l])=>`<label>${l}</label><input data-card="${k}" value="${esc(card[k])}">`).join('')}
         <div class="hint">After editing the card, press “Rewrite this scene”.</div></details></div></details>
