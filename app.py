@@ -446,7 +446,19 @@ def comfy_node_label(wf, nid):
         return ""
     n = wf.get(str(nid)) or {}
     title = ((n.get("_meta") or {}).get("title") or "").strip()
-    return title or n.get("class_type") or f"node {nid}"
+    ct = n.get("class_type") or ""
+    if ct.startswith("VHS_VideoCombine"):
+        return title or "Video Combine"
+    return title or ct or f"node {nid}"
+
+
+def comfy_node_quiet_progress(wf, nid):
+    """True for nodes whose progress is frame spam (e.g. VHS Video Combine 180 of 263)."""
+    if nid is None or nid == "":
+        return False
+    n = wf.get(str(nid)) or {}
+    ct = (n.get("class_type") or "").replace(" ", "")
+    return ct.startswith("VHS_VideoCombine")
 
 
 def comfy_history_result(url, pid, wf_note=""):
@@ -487,14 +499,19 @@ def comfy_run(wf, job, timeout=3 * 3600):
         el = int(time.time() - t0)
         clock = f"{el // 60}m {el % 60:02d}s"
         name = comfy_node_label(wf, current)
+        quiet = comfy_node_quiet_progress(wf, current)
         idx = len(finished) + (1 if current else 0)
         idx = min(max(idx, 1), total) if (current or finished) else 0
-        if name and prog and prog[1]:
+        if name and prog and prog[1] and not quiet:
             job["message"] = f"{name}: {prog[0]} of {prog[1]} — {idx} of {total} · {clock}"
             job["progress"] = min(0.99, (len(finished) + prog[0] / float(prog[1])) / total)
         elif name:
+            # VHS Video Combine etc.: one stage line; still drive the bar from frame progress
             job["message"] = f"{name} — {idx} of {total} · {clock}"
-            job["progress"] = min(0.99, len(finished) / total)
+            if prog and prog[1]:
+                job["progress"] = min(0.99, (len(finished) + prog[0] / float(prog[1])) / total)
+            else:
+                job["progress"] = min(0.99, len(finished) / total)
         else:
             job["message"] = f"ComfyUI starting… {clock}"
 
@@ -2691,9 +2708,15 @@ def api_mapping(slot):
 
 # --------------------------------------------------------------------------- main
 class _QuietPollAccess(logging.Filter):
-    """Hide the UI's high-frequency poll GETs from the Werkzeug access log."""
+    """Hide noisy UI GETs from the Werkzeug access log (polls, media Range, h3-prompt)."""
 
-    _SKIP = re.compile(r'"GET /api/(?:jobs|status)(?:\?[^ ]*)? HTTP/')
+    _SKIP = re.compile(
+        r'"GET /(?:'
+        r'api/(?:jobs|status)(?:\?[^ ]*)?'
+        r'|media/[^"\s]+'
+        r'|api/projects/[^/]+/beats/[^/]+/h3-prompt'
+        r') HTTP/'
+    )
 
     def filter(self, record):
         try:
