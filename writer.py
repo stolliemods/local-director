@@ -73,19 +73,21 @@ def _error_text(r):
         return r.text[:300]
 
 
-def _stream(url, body, headers, name, read_line, idle, notify=None, cancelled=None):
+def _stream(url, body, headers, name, read_line, notify=None, cancelled=None):
     """Stream a reply so long generations never hit a fixed timeout, with live progress.
 
     read_line(dict) -> (new_text, new_thinking, finish_reason)
+    Connect timeout is 20s so a down server fails quickly. There is no read/idle
+    timeout and no wall-clock cap once the stream has started.
     """
     waits = [15, 40]
     for attempt in range(len(waits) + 1):
         try:
-            r = requests.post(url, json=body, headers=headers, timeout=(20, idle), stream=True)
+            r = requests.post(url, json=body, headers=headers, timeout=(20, None), stream=True)
         except requests.ConnectionError:
             raise RuntimeError(f"Can't reach {name}. Check the internet connection / that the server is running.")
         except requests.Timeout:
-            raise RuntimeError(f"{name} sent nothing for {idle // 60} minutes. Try again or switch the Writer.")
+            raise RuntimeError(f"Can't reach {name}. Check the internet connection / that the server is running.")
         if r.status_code in (429, 500, 502, 503, 504) and attempt < len(waits):
             if notify:
                 notify(f"{name} is busy or rate limited ({r.status_code}). Retrying in {waits[attempt]}s...")
@@ -105,8 +107,6 @@ def _stream(url, body, headers, name, read_line, idle, notify=None, cancelled=No
         for raw in r.iter_lines(chunk_size=None):
             if cancelled and cancelled():
                 raise RuntimeError("Cancelled")
-            if time.time() - started > 3600:
-                raise RuntimeError(f"{name} ran for 60 minutes without finishing. Try a faster model.")
             line = raw.decode("utf-8", "replace").strip()
             if line.startswith("data:"):
                 line = line[5:].strip()
@@ -132,7 +132,7 @@ def _stream(url, body, headers, name, read_line, idle, notify=None, cancelled=No
                     state = "waiting"
                 notify(f"{name}: {state}  ({int(shown - started)}s)")
     except requests.RequestException:
-        raise RuntimeError(f"The connection to {name} stopped (no data for {idle // 60} minutes). Try again.")
+        raise RuntimeError(f"The connection to {name} stopped. Try again.")
     finally:
         r.close()
     return "".join(text), finish, thought
@@ -186,7 +186,7 @@ def chat(llm, system, user, json_mode=True, notify=None, cancelled=None):
         if not key:
             raise RuntimeError("No Gemini API key. Open Setup -> Writer, paste your key and Save.")
         model = g["model"].strip().removeprefix("models/")
-        gen = {"maxOutputTokens": 32768}
+        gen = {}
         if json_mode:
             gen["responseMimeType"] = "application/json"
         if g.get("thinking"):
@@ -195,35 +195,35 @@ def chat(llm, system, user, json_mode=True, notify=None, cancelled=None):
                 "contents": [{"role": "user", "parts": [{"text": user}]}], "generationConfig": gen}
         base = (g.get("base") or GEMINI_BASE).rstrip("/")
         out = _stream(f"{base}/models/{model}:streamGenerateContent?alt=sse", body, {"x-goog-api-key": key},
-                      "Gemini", _gemini_line, 240, notify, cancelled)
+                      "Gemini", _gemini_line, notify, cancelled)
         return _finish(*out, "Gemini")
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     if w == "ollama":
         o = llm["ollama"]
         body = {"model": o["model"], "messages": msgs, "stream": True, "think": False, "keep_alive": "10m",
-                "options": {"temperature": o["temperature"], "num_ctx": o["num_ctx"], "num_predict": max(12288, min(28672, int(o["num_ctx"]) - 4096)),
+                "options": {"temperature": o["temperature"], "num_ctx": o["num_ctx"],
                             "repeat_penalty": 1.05}}
         if json_mode:
             body["format"] = "json"
-        out = _stream(o["url"].rstrip("/") + "/api/chat", body, {}, "Ollama", _ollama_line, 600, notify, cancelled)
+        out = _stream(o["url"].rstrip("/") + "/api/chat", body, {}, "Ollama", _ollama_line, notify, cancelled)
         return _finish(*out, "Ollama")
     o = llm["openai"]
     url = o["url"].rstrip("/")
     if not url.endswith("/v1"):
         url += "/v1"
-    body = {"model": o["model"], "messages": msgs, "temperature": o["temperature"], "max_tokens": 131072,
+    body = {"model": o["model"], "messages": msgs, "temperature": o["temperature"],
             "stream": True}
     name = "NVIDIA" if "nvidia" in url else "the writer API"
     if "nemotron" in o["model"].lower():
         body["reasoning_effort"] = "none"  # long reasoning is slow and breaks JSON
     headers = {"Authorization": "Bearer " + (o.get("api_key") or "none")}
     try:
-        out = _stream(url + "/chat/completions", body, headers, name, _openai_line, 300, notify, cancelled)
+        out = _stream(url + "/chat/completions", body, headers, name, _openai_line, notify, cancelled)
     except HttpError as e:
         if e.status not in (400, 422) or "reasoning_effort" not in body:
             raise
         del body["reasoning_effort"]
-        out = _stream(url + "/chat/completions", body, headers, name, _openai_line, 300, notify, cancelled)
+        out = _stream(url + "/chat/completions", body, headers, name, _openai_line, notify, cancelled)
     return _finish(*out, name)
 
 
