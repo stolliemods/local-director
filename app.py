@@ -465,6 +465,34 @@ def comfy_node_quiet_progress(wf, nid):
     return ct.startswith("VHS_VideoCombine")
 
 
+def comfy_tqdm_interval(secs):
+    """MM:SS or H:MM:SS, matching tqdm's format_interval."""
+    secs = max(0, int(secs))
+    if secs < 3600:
+        return f"{secs // 60:02d}:{secs % 60:02d}"
+    h, rem = divmod(secs, 3600)
+    return f"{h}:{rem // 60:02d}:{rem % 60:02d}"
+
+
+def comfy_tqdm_meter(n, total, elapsed):
+    """Compact tqdm-style meter: '45% 18/40 [00:12<00:15, 1.45s/it]'."""
+    n = max(0, int(n or 0))
+    total = max(0, int(total or 0))
+    elapsed = max(0.0, float(elapsed or 0.0))
+    if not total:
+        return ""
+    pct = min(100, int(round(100.0 * n / total)))
+    el_s = comfy_tqdm_interval(elapsed)
+    if n <= 0 or elapsed <= 0:
+        return f"{pct}% {n}/{total} [{el_s}<?, ?]"
+    rate = n / elapsed  # it/s
+    inv = 1.0 / rate
+    rate_fmt = f"{inv:.2f}s/it" if inv > 1 else f"{rate:.2f}it/s"
+    remaining = (total - n) / rate if n < total else 0.0
+    rem_s = comfy_tqdm_interval(remaining)
+    return f"{pct}% {n}/{total} [{el_s}<{rem_s}, {rate_fmt}]"
+
+
 def comfy_history_result(url, pid, wf_note=""):
     """Read /history for a prompt: return outputs, or raise on error/empty completion."""
     try:
@@ -498,16 +526,19 @@ def comfy_run(wf, job, timeout=3 * 3600):
     total = max(1, len(wf))
     t0 = time.time()
     current, finished, prog = None, set(), None  # prog = (value, max) sampler steps
+    step_t0 = None  # wall time when the current node's step clock started
 
     def paint():
-        # Elapsed time lives in the jobs-bar header (client tick from job["started"]);
-        # keep messages to node / step progress only.
+        # Overall job elapsed lives in the jobs-bar header (client tick from started).
+        # Sampler nodes get tqdm-style step timing next to the node name.
         name = comfy_node_label(wf, current)
         quiet = comfy_node_quiet_progress(wf, current)
         idx = len(finished) + (1 if current else 0)
         idx = min(max(idx, 1), total) if (current or finished) else 0
         if name and prog and prog[1] and not quiet:
-            job["message"] = f"{name}: {prog[0]} of {prog[1]} — {idx} of {total}"
+            elapsed = (time.time() - step_t0) if step_t0 else 0.0
+            meter = comfy_tqdm_meter(prog[0], prog[1], elapsed)
+            job["message"] = f"{name}: {meter} — {idx} of {total}" if meter else f"{name}: {prog[0]} of {prog[1]} — {idx} of {total}"
             job["progress"] = min(0.99, (len(finished) + prog[0] / float(prog[1])) / total)
         elif name:
             # VHS Video Combine etc.: one stage line; still drive the bar from frame progress
@@ -596,11 +627,13 @@ def comfy_run(wf, job, timeout=3 * 3600):
                     if out is not None:
                         return out
                     raise RuntimeError("ComfyUI finished but produced no output. Check the workflow has a Save node.")
-                current, prog = nid, None
+                current, prog, step_t0 = nid, None, time.time()
                 paint()
             elif typ == "progress":
-                if data.get("node") is not None:
-                    current = data.get("node")
+                if data.get("node") is not None and data.get("node") != current:
+                    current, step_t0 = data.get("node"), time.time()
+                elif step_t0 is None:
+                    step_t0 = time.time()
                 prog = (int(data.get("value") or 0), int(data.get("max") or 0))
                 paint()
             elif typ == "execution_error":
