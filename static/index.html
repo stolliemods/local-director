@@ -68,8 +68,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .job .m{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.35em}
 .job .m.phase{color:var(--text)}
 .bar{height:3px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden;flex:none}.bar i{display:block;height:100%;background:var(--accent)}
-#drawer{position:fixed;top:56px;right:0;bottom:96px;width:min(640px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:20;overflow:auto;padding:16px;display:none;box-shadow:-20px 0 40px #0008}
-#drawer.open{display:block}
+#drawer{position:fixed;top:56px;right:0;bottom:96px;width:var(--drawer-w,min(640px,100%));background:var(--panel);border-left:1px solid var(--line);z-index:20;overflow:auto;padding:16px;display:none;box-shadow:-20px 0 40px #0008}
+#drawer.open{display:flex;flex-direction:column;overflow:hidden;padding:0}
 #drawer .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 #drawer .hd h2{margin:0;font-size:16px;flex:1}
 .stage{background:#08090b;border-radius:8px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:var(--mute)}
@@ -177,16 +177,28 @@ a.b{display:inline-block;text-decoration:none;color:var(--text);border:1px solid
 .tg.m{background:#4fd6e818;color:var(--cyan);border-color:#4fd6e833}
 .tg.t{background:#ffffff0c;color:var(--mute);border-color:#ffffff18}
 .badge.ok{color:var(--ok)}
-/* drawer */
-#drawer{top:60px;bottom:96px;width:min(1180px,97vw);padding:0;overflow:hidden;display:none;flex-direction:column;background:linear-gradient(180deg,#131722,#0e1118);border-left:1px solid var(--line2);box-shadow:-30px 0 60px #000c}
+/* drawer (scene blowup panel) */
+#drawer{top:60px;bottom:96px;width:var(--drawer-w,min(1180px,97vw));max-width:97vw;padding:0;overflow:hidden;display:none;flex-direction:column;background:linear-gradient(180deg,#131722,#0e1118);border-left:1px solid var(--line2);box-shadow:-30px 0 60px #000c}
 #drawer.open{display:flex}
+#drawer.full{left:0;right:0;top:0;bottom:0;width:100%!important;max-width:none;z-index:45;border-left:0}
+#drawer.narrow .dgrid{grid-template-columns:1fr;overflow:auto}
+#drawer.narrow .dsplit,#drawer.narrow .dleft{border-right:0}
+#drawer.narrow .dsplit{display:none}
+#drawer.narrow .dleft,#drawer.narrow .dright{overflow:visible}
+.dwid{position:absolute;left:0;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:3}
+.dwid:hover,.dwid.drag{background:linear-gradient(90deg,transparent,#ffb45466)}
 .dhd{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);flex:none}
 .dtitle{display:flex;align-items:center;gap:14px;flex:1;min-width:0}
 .dnum{width:42px;height:42px;border-radius:10px;background:var(--grad);color:#2a0d00;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;flex:none}
 .dtitle h2{margin:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dtools{display:flex;gap:6px;align-items:center}
-.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0;flex:1;min-height:0}
-.dleft,.dright{overflow:auto;padding:16px 20px}
+.dtitle .tags .tg{cursor:help}
+.dtools{display:flex;gap:6px;align-items:center;flex:none}
+.dgrid{display:grid;grid-template-columns:minmax(180px,var(--dleft,48%)) 6px minmax(220px,1fr);gap:0;flex:1;min-height:0}
+.dsplit{cursor:col-resize;background:transparent;position:relative;z-index:1}
+.dsplit::after{content:"";position:absolute;inset:0 -2px;margin:auto;width:2px;height:48px;border-radius:2px;background:var(--line2)}
+.dsplit:hover,.dsplit.drag{background:#ffb45422}
+.dsplit:hover::after,.dsplit.drag::after{background:var(--accent)}
+.dleft,.dright{overflow:auto;padding:16px 20px;min-width:0}
 .dleft{border-right:1px solid var(--line);background:#0b0e14}
 .dacc{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--panel)}
 .dacc>summary{list-style:none;cursor:pointer;padding:11px 14px;font-weight:600;display:flex;gap:10px;align-items:center}
@@ -207,7 +219,7 @@ a.b{display:inline-block;text-decoration:none;color:var(--text);border:1px solid
 .chip.on{border-color:var(--accent);background:#ffb45414}
 .libitem,.item{background:var(--panel2);border-color:var(--line)}
 .warn{background:#2a2110;border-color:#6b5420}
-@media(max-width:900px){.dgrid{grid-template-columns:1fr;overflow:auto}.dleft,.dright{overflow:visible}header{flex-wrap:wrap;height:auto;padding:8px 14px}}
+@media(max-width:900px){header{flex-wrap:wrap;height:auto;padding:8px 14px}#drawer:not(.full){width:min(100vw,var(--drawer-w,100vw));max-width:100vw}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .bodies{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
 .bimgs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
@@ -473,7 +485,48 @@ const exportAll=guard(async()=>{const r=await api(`/api/projects/${P().id}/expor
 
 /* ---------- SCENE DRAWER ---------- */
 function openBeat(id){S.open=id;$('#drawer').classList.add('open');drawFields();drawMedia();document.querySelectorAll('.scene').forEach(el=>el.classList.toggle('open',el.getAttribute('onclick')===`openBeat('${id}')`))}
-function closeDrawer(){S.open=null;$('#drawer').classList.remove('open');document.querySelectorAll('.scene.open').forEach(el=>el.classList.remove('open'))}
+function closeDrawer(){S.open=null;const d=$('#drawer');d.classList.remove('open','full','narrow');document.querySelectorAll('.scene.open').forEach(el=>el.classList.remove('open'))}
+function drawerPref(k,v){if(v===undefined)return store.get('ld_drawer')[k];store.set('ld_drawer',k,v)}
+function applyDrawerLayout(){
+  const d=$('#drawer');if(!d||!d.classList.contains('open'))return;
+  const full=!!drawerPref('full');
+  d.classList.toggle('full',full);
+  const fs=$('#drawerFs');if(fs){fs.textContent=full?'⛶ Exit full':'⛶ Full';fs.title=full?'Exit full screen':'Full screen scene panel'}
+  if(full)d.style.removeProperty('--drawer-w');
+  else{
+    const w=+drawerPref('w')||0;
+    if(w)d.style.setProperty('--drawer-w',Math.max(420,Math.min(w,window.innerWidth*0.97))+'px');
+    else d.style.removeProperty('--drawer-w');
+  }
+  const left=+drawerPref('leftPct')||0;
+  const g=d.querySelector('.dgrid');
+  if(g){if(left)g.style.setProperty('--dleft',left+'%');else g.style.removeProperty('--dleft')}
+  d.classList.toggle('narrow',d.clientWidth<720);
+}
+function wireDrawerResize(){
+  applyDrawerLayout();
+  const d=$('#drawer');if(!d)return;
+  if(!d._ro){d._ro=new ResizeObserver(()=>{if(d.classList.contains('open'))d.classList.toggle('narrow',d.clientWidth<720)});d._ro.observe(d)}
+  const bind=(el,move)=>{
+    if(!el||el._bound)return;el._bound=1;
+    el.addEventListener('pointerdown',e=>{
+      if(e.button)return;e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('drag');
+      const onMove=ev=>move(ev), onUp=()=>{el.classList.remove('drag');el.releasePointerCapture(e.pointerId);el.removeEventListener('pointermove',onMove);el.removeEventListener('pointerup',onUp)};
+      el.addEventListener('pointermove',onMove);el.addEventListener('pointerup',onUp);
+    });
+  };
+  bind(d.querySelector('.dsplit'),ev=>{
+    const g=d.querySelector('.dgrid');if(!g||d.classList.contains('narrow'))return;
+    const r=g.getBoundingClientRect(),pct=Math.round(Math.min(72,Math.max(28,((ev.clientX-r.left)/r.width)*100)));
+    g.style.setProperty('--dleft',pct+'%');drawerPref('leftPct',pct);
+  });
+  bind(d.querySelector('.dwid'),ev=>{
+    if(drawerPref('full'))return;
+    const w=Math.round(Math.min(window.innerWidth*0.97,Math.max(420,window.innerWidth-ev.clientX)));
+    d.style.setProperty('--drawer-w',w+'px');drawerPref('w',w);
+  });
+}
+function toggleDrawerFull(){drawerPref('full',!drawerPref('full'));applyDrawerLayout()}
 const imgModelName=()=>({ph3:'P-H3',ideogram:'Ideogram'}[S.config&&S.config.film&&S.config.film.image_model]||'Qwen');
 const loadStill=guard(async()=>{const id=S.open;if(!id||!$('#sPrompt'))return;const r=await api(`/api/projects/${P().id}/beats/${id}/still-prompt`);if(S.open===id&&$('#sPrompt')){$('#sPrompt').textContent=r.prompt||r.problem||'';$('#sPics').innerHTML=(r.pictures?r.pictures.map((n,k)=>`Picture ${k+1}: <b>${esc(n)}</b>`).join(' · ')||'No pictures: text only.':'')+(r.warnings||[]).map(w=>`<div class="warn">${esc(w)}</div>`).join('')}});
 const curBeat=()=>P()&&P().beats.find(b=>b.id===S.open);
@@ -482,11 +535,13 @@ function drawFields(){
   const b=curBeat();if(!b)return closeDrawer();const i=P().beats.indexOf(b),card=b.scene_card||{};
   const keepL=($('#drawer .dright')||{}).scrollTop||0,dst=store.get('ld_dacc');
   const op=(k,d)=>(k in dst?dst[k]:d)?'open':'';
-  $('#drawer').innerHTML=`<div class="dhd"><div class="dtitle"><span class="dnum">${i+1}</span><div style="min-width:0"><h2>${esc(b.title)}</h2><div class="tags" style="margin:2px 0 0">${tagChips(b)||'<span class="hint">no shot planned yet</span>'}</div></div></div>
+  $('#drawer').innerHTML=`<div class="dwid" title="Drag to resize the scene panel"></div>
+  <div class="dhd"><div class="dtitle"><span class="dnum">${i+1}</span><div style="min-width:0"><h2 title="${esc(b.title)}">${esc(b.title)}</h2><div class="tags" style="margin:2px 0 0">${tagChips(b)||'<span class="hint">no shot planned yet</span>'}</div></div></div>
     <div class="dtools"><button class="b s" title="Move earlier" onclick="moveBeat('up')">↑</button><button class="b s" title="Move later" onclick="moveBeat('down')">↓</button>
     <button class="b s" title="Write this scene's script again from its summary" onclick="rewritePrompts()">↻ Rewrite</button>
     <button class="b s" title="A new shot right after this one, same place, people and positions" onclick="addShot()">+ Shot after</button>
-    <button class="b s" onclick="delBeat()">Delete</button><button class="x" onclick="closeDrawer()" title="Close">✕</button></div></div>
+    <button class="b s" id="drawerFs" title="Full screen scene panel" onclick="toggleDrawerFull()">⛶ Full</button>
+    <button class="b s" title="Delete this scene" onclick="delBeat()">Delete</button><button class="x" onclick="closeDrawer()" title="Close">✕</button></div></div>
   <div class="dgrid">
    <div class="dleft"><div id="dMedia"></div>
     <label>Characters &amp; places in this clip. Click to select</label><div class="chips" id="dRefs"></div>
@@ -494,6 +549,7 @@ function drawFields(){
     ${!b.action&&b.legacy_prompt?'<div class="warn">This scene still uses the video prompt from your earlier version. Editing the dialogue box will not change it until you press “Rewrite this scene”.</div>':''}
     ${b.review_note?`<div class="warn">Checker note: ${esc(b.review_note)}</div>`:''}
    </div>
+   <div class="dsplit" title="Drag to resize media and editor"></div>
    <div class="dright">
     <details class="dacc" data-dk="script" ${op('script',true)}><summary>Script <span class="sum">${esc((b.dialogue||b.summary||'').slice(0,60))}</span></summary><div class="dbody">
       <label>Dialogue. One line each: Name (acting note): words</label><textarea data-f="dialogue" style="min-height:96px;font-size:15px">${esc(b.dialogue)}</textarea>
@@ -547,6 +603,7 @@ function drawFields(){
     const c={...(curBeat().scene_card||{}),[el.dataset.card]:el.value};
     S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{scene_card:c})}));
   drawRefs();loadPrompt();if($('#drawer .dright'))$('#drawer .dright').scrollTop=keepL;
+  wireDrawerResize();
 }
 const loadPrompt=guard(async()=>{const id=S.open;if(!id)return;const r=await api(`/api/projects/${P().id}/beats/${id}/h3-prompt`);if(S.open===id&&$('#dPrompt')){$('#dPrompt').textContent=r.prompt||r.problem;const w=r.problem||r.warning;$('#dWarn').innerHTML=w?`<div class="warn">${esc(w)}</div>`:''}});
 function drawRefs(){
