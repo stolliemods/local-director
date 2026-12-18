@@ -10,7 +10,7 @@ Your story -> beats -> dialogue -> stills -> MiniMax H3 clips in ComfyUI -> one 
 - **Plans the film.** The writer reads your story and splits it into beats (scenes). In narrative mode it decides how many scenes the story needs; in timer mode you choose the length.
 - **Writes the dialogue** (Hindi by default, any language) and keeps each scene's speech to about 10 seconds, the most one video clip can carry. Longer exchanges are split into several scenes: the speaker, the reply, a cutaway.
 - **Keeps the cast consistent.** Add photos of your characters and places, at several ages if needed. Each scene picks the right ones. A group photo can stand in for several people at once, and a costume plan keeps every character's clothes the same until the story changes them.
-- **Makes the stills** with Qwen-Image 2.1, P-H3 or Ideogram. The writer writes each scene's image prompt in the format that model expects.
+- **Makes the stills** with Qwen-Image 2.1, P-H3, Ideogram or Krea 2 Turbo. The writer writes each scene's image prompt in the format that model expects.
 - **Makes the video clips** with a MiniMax H3 workflow in ComfyUI, then joins them into one film.
 - **Plans the music.** The Music tab writes a score plan with ready-to-paste MiniMax Music prompts.
 - You can upload your own start image for any clip.
@@ -19,7 +19,7 @@ Everything runs on your own PC. The writer can be Ollama (offline), Gemini, or a
 
 ## What you need
 - A Windows PC with Python 3 installed (tick "Add Python to PATH" when you install it).
-- ComfyUI, running (default `http://127.0.0.1:8188`), with the workflows you want to use: a MiniMax H3 video workflow, and a Qwen, P-H3 or Ideogram image workflow for stills.
+- ComfyUI, running (default `http://127.0.0.1:8188`), with the workflows you want to use: a MiniMax H3 video workflow, and for stills either the built-in Krea 2 Turbo graph (plus Krea weights in Comfy) or a Qwen / P-H3 / Ideogram image workflow you upload.
 - A writer: Ollama with a model, or an API key for Gemini or an NVIDIA / OpenAI-compatible service.
 
 ## Quick start
@@ -58,17 +58,19 @@ Scenes with a child are kept age-appropriate and rendered without any LoRA. Body
 ## ComfyUI
 - Default URL `http://127.0.0.1:8188`. Start ComfyUI before rendering.
 - A MiniMax H3 video workflow is included in `default_workflows/`. To use a changed one: Workflow -> Export (API), upload it in the MiniMax slot.
+- A Krea 2 Turbo still workflow stub is also included in `default_workflows/image_krea.json` (flat API export: prompt + size). Install the Krea weights in Comfy yourself; replace the graph in Setup if you use a different one (Workflow -> Export (API)).
 - The app writes its own MiniMax prompt, so the workflow's prompt upsampler is skipped.
 - Setup lists the workflow's LoRAs. Untick any you don't want applied to every clip.
 
 ## Features in detail
 
 ### Choose the image model for the stills
-Setup -> "Image model for the stills": Qwen-Image 2.1, P-H3 image or Ideogram. Set it before writing the scripts; the writer then writes each scene's image prompt for that model. Prompts you already wrote still work with any model, and "Rewrite image prompts" redoes them for the model you picked.
+Setup -> "Image model for the stills": Qwen-Image 2.1, P-H3 image, Ideogram or Krea 2 (Turbo). Set it before writing the scripts; the writer then writes each scene's image prompt for that model. Prompts you already wrote still work with any model, and "Rewrite image prompts" redoes them for the model you picked.
 
 - **Qwen-Image 2.1:** each still (from scene 2) uses the previous scene's selected still as picture 1, then the selected people, then places if a slot is free. Map enough "Reference image" slots in Setup (3 for two people). Untick "Still follows the previous scene's still" when the place or time changes. "Qwen stills" makes the missing ones in order. "Redo stills from this scene onward" remakes the rest after you change one.
 - **P-H3 image:** upload your P-H3 API workflow in the "Image workflow (P-H3 image)" slot and check Picture 1 to 9. Prompts follow MiniMax's edit guide: one paragraph that defines `<Subject N>` / `<Picture N>`, states the target image and how each subject is preserved, then the scene. When a still follows the previous one, the previous still is Picture 1.
 - **Ideogram (JSON prompt):** the writer writes every scene's image prompt as an Ideogram 4.0 JSON object (high_level_description, style_description, compositional_deconstruction with background and elements). The app checks and tidies it before sending (key order, upper-case hex colours, bbox 0-1000 with Y first, no code fences, 9000-character cap) and puts it into the prompt box of your Ideogram workflow (Setup -> Image workflow (Ideogram)). Ideogram has no reference photos, so fill in each character's **Look** in the cast. Optional: layout boxes (bbox) and Ideogram width / height. Format source: https://docs.ideogram.ai/prompting/json-prompting
+- **Krea 2 (Turbo):** text-to-image stills through ComfyUI. A built-in flat Turbo workflow ships with the app; upload an API export in the "Image workflow (Krea 2 Turbo)" slot to replace it. No reference photos and no still-follow chain in v1 — fill in each character's **Look** in the cast (and wardrobe) so faces stay consistent. Prefer still sizes about 1024–2048. You must install the Krea 2 Turbo weights (and matching text encoder / VAE) in Comfy yourself and follow the Krea AI Community License.
 
 ### Your own start image
 "Upload my own start image" in a scene: your picture becomes the still and the clip opens on it.
@@ -77,7 +79,7 @@ Setup -> "Image model for the stills": Qwen-Image 2.1, P-H3 image or Ideogram. S
 Cast -> Type "Group photo (several people)", then list the people left to right: `Ishaan (man), Ria (woman), Kabir (man)`. A scene where all of them appear uses that one picture (stills and MiniMax video); scenes with only some of them use their separate photos.
 
 ### Costume plan
-Story tab -> Costumes. The writer decides each character's outfits (A, B, C) once; every scene then names an outfit letter per person and the clothes are copied word for word from the list into the scene's Wardrobe, the still prompts (Qwen, P-H3) and the MiniMax video prompt. Edit the list or pick another outfit per scene in the scene drawer. For a film that is already planned: "Let the writer decide the costumes" / "Choose outfits for every scene", then "Rewrite image prompts".
+Story tab -> Costumes. The writer decides each character's outfits (A, B, C) once; every scene then names an outfit letter per person and the clothes are copied word for word from the list into the scene's Wardrobe, the still prompts (Qwen, P-H3, Ideogram, Krea) and the MiniMax video prompt. Edit the list or pick another outfit per scene in the scene drawer. For a film that is already planned: "Let the writer decide the costumes" / "Choose outfits for every scene", then "Rewrite image prompts".
 
 ### Sets and staging (v7f)
 Shots cut together only when the room and the people stay in the same place. On the Story tab, **Plan positions and shots** makes the writer decide, once:
@@ -85,7 +87,7 @@ Shots cut together only when the room and the people stay in the same place. On 
 - **Who stands where in each scene:** left, centre or right of the frame, near or far, facing which way. Two people who talk keep their sides in every shot, singles included (the 180-degree rule). Someone moves only when the story says so.
 - **Shot size and angle for every scene:** an establishing wide shot when the place changes, no three shots of the same size in a row, singles or over-the-shoulder for dialogue, a close-up for the emotional peak.
 
-You can edit the sets in the box and change size, angle, side, facing and pose in each scene. A change to a person's position carries on to the later shots of that scene. The sentences are copied word for word into the Qwen, P-H3 and Ideogram still prompts and the MiniMax video prompt. Press **Rewrite image prompts** after planning.
+You can edit the sets in the box and change size, angle, side, facing and pose in each scene. A change to a person's position carries on to the later shots of that scene. The sentences are copied word for word into the Qwen, P-H3, Ideogram and Krea still prompts and the MiniMax video prompt. Press **Rewrite image prompts** after planning.
 
 ### Camera movement and shot type (v7g)
 Every scene now has **size, angle, shot type** (single, two-shot, group, over-the-shoulder, point of view, insert) and **camera move** (static, push in, pan, tracking, handheld and so on) as dropdowns. The writer plans them with the staging, and the storyboard cards show them as short tags (WS, MCU, CU, OTS). Camera moves go into the video prompt only, not the still.
@@ -155,4 +157,4 @@ The red message says which service failed and why. The last raw reply is saved i
 ## License
 MIT. See [LICENSE](LICENSE). The software is provided "as is", without warranty of any kind.
 
-No model weights are included. You must obtain each model or service yourself and follow its license and terms, which may limit commercial use or where it can be used. MiniMax H3 and P-H3 exclude the US, EU, UK and South Korea without separate permission. Qwen-Image 2.1 is non-commercial without a separate license. Ideogram and LTX have their own commercial conditions.
+No model weights are included. You must obtain each model or service yourself and follow its license and terms, which may limit commercial use or where it can be used. MiniMax H3 and P-H3 exclude the US, EU, UK and South Korea without separate permission. Qwen-Image 2.1 is non-commercial without a separate license. Ideogram and LTX have their own commercial conditions. Krea 2 weights are not shipped with Local Director; install them in ComfyUI and follow the Krea AI Community License.
