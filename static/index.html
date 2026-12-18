@@ -80,6 +80,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .take img,.take video{width:100%;height:100%;object-fit:cover}
 .take .x{position:absolute;right:0;top:-2px;color:#fff;text-shadow:0 0 4px #000;font-size:14px}
 .take em{position:absolute;left:3px;bottom:2px;font-size:10px;background:#000b;padding:0 4px;border-radius:4px;font-style:normal}
+.take.slot{display:flex;align-items:center;justify-content:center;background:#1a1408;border-style:dashed;color:var(--accent);font:600 11px/1.2 "Sora",sans-serif;text-align:center;padding:6px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .err{color:var(--err)}
 .lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.libitem{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:5px}.libitem img{width:100%;height:150px;object-fit:cover;object-position:top;border-radius:6px}.libitem .x{position:absolute;right:8px;top:6px;color:#fff;text-shadow:0 0 4px #000}.libitem input,.libitem select{font-size:12px;padding:4px 6px}.row2{display:flex;gap:5px}
@@ -649,9 +650,12 @@ function drawMedia(){
   const i=P().beats.indexOf(b);
   const busy=beatJobs(b.id);
   const vidJob=busy.some(j=>j.kind==='video');
-  // While a replacement clip is rendering, do not keep previewing/restarting the old video.
-  const showVid=b.selected_video&&b._view!=='image'&&!vidJob;
-  const struct=JSON.stringify([b.still_ok,b.id,showVid,vidJob,b.selected_video,b.selected_image,b.images,b.videos.map(v=>v.file),b.link,b.refs,isStale(i),busy.map(j=>[j.id,j.status,j.kind]),i&&P().beats[i-1].selected_video]);
+  let view=b._view;
+  if(!view)view=vidJob?'render':(b.selected_video?'video':'image');
+  if(view==='render'&&!vidJob)view=b.selected_video?'video':'image';
+  const showVid=view==='video'&&b.selected_video;
+  const showRender=view==='render'&&vidJob;
+  const struct=JSON.stringify([b.still_ok,b.id,view,showVid,showRender,vidJob,b.selected_video,b.selected_image,b.images,b.videos.map(v=>v.file),b.link,b.refs,isStale(i),busy.map(j=>[j.id,j.status,j.kind]),i&&P().beats[i-1].selected_video]);
   const hints=busy.map(j=>`<div class="hint">⏳ ${esc(j.label)}: ${esc(j.message)}</div>`).join('');
   if($('#dMedia').dataset.sig===struct){
     const box=$('#dBusy');if(box)box.innerHTML=hints;
@@ -660,14 +664,16 @@ function drawMedia(){
   const oldVid=$('#dMedia .stage video');if(oldVid){try{oldVid.pause()}catch(e){}}
   $('#dMedia').dataset.sig=struct;
   const prev=i&&b.link==='continue'&&!ageJump(P().beats[i-1],b)?P().beats[i-1]:null;
-  const stage=showVid?`<video src="${media('videos',b.selected_video)}" controls></video>`
+  const stage=showRender?'Rendering new clip…'
+    :showVid?`<video src="${media('videos',b.selected_video)}" controls></video>`
     :b.selected_image?`<img src="${media('images',b.selected_image)}">`
     :(vidJob?'Rendering new clip…':'No clip yet');
   $('#dMedia').innerHTML=`
     <div class="stage">${stage}</div>
-    <div class="takes">${b.images.map(f=>`<div class="take ${f===b.selected_image?'sel':''}" onclick="selImg('${f}')"><img src="${media('images',f)}"><button class="x" onclick="event.stopPropagation();delMedia('${f}')">×</button></div>`).join('')}
-      ${b.videos.map(v=>`<div class="take ${v.file===b.selected_video?'sel':''}" onclick="selVid('${v.file}')"><video src="${media('videos',v.file)}#t=0.1" muted preload="metadata"></video><em>${v.backend}</em><button class="x" onclick="event.stopPropagation();delMedia('${v.file}')">×</button></div>`).join('')}</div>
-    ${vidJob?'<div class="hint">New clip is rendering — the old video is not previewed until it finishes.</div>':''}
+    <div class="takes">${b.images.map(f=>`<div class="take ${f===b.selected_image&&view==='image'?'sel':''}" onclick="selImg('${f}')"><img src="${media('images',f)}"><button class="x" onclick="event.stopPropagation();delMedia('${f}')">×</button></div>`).join('')}
+      ${b.videos.map(v=>`<div class="take ${v.file===b.selected_video&&view==='video'?'sel':''}" onclick="selVid('${v.file}')"><video src="${media('videos',v.file)}#t=0.1" muted preload="metadata"></video><em>${v.backend}</em><button class="x" onclick="event.stopPropagation();delMedia('${v.file}')">×</button></div>`).join('')}
+      ${vidJob?`<div class="take slot ${view==='render'?'sel':''}" onclick="viewRender()" title="New clip is rendering">Rendering…</div>`:''}</div>
+    ${vidJob?'<div class="hint">New clip is rendering. Click an earlier take to preview it, or Rendering… for the live slot.</div>':''}
     ${isStale(i)?'<div class="warn">The previous scene now uses a different clip. Re-render this one so the join stays smooth.</div>':''}
     ${prev?`<div class="hint">Starts from the last frame of scene ${i}${prev.selected_video?'':' — render that first'}.</div>`:''}
     <div class="stillbar"><b>Still</b><button class="b s" onclick="genImg(1)">Make still</button><button class="b s" onclick="genImg(4)">×4 takes</button><button class="b s" onclick="$('#upImg').click()">⬆ My own image</button>
@@ -676,13 +682,14 @@ function drawMedia(){
     <div id="dBusy">${hints}</div>`;
 }
 const selImg=guard(async f=>{const b=curBeat();S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{selected_image:f});curBeat()._view='image';drawMedia();renderBoardIf()});
-const selVid=guard(async f=>{const b=curBeat();S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{selected_video:f});drawMedia();renderBoardIf()});
+const selVid=guard(async f=>{const b=curBeat();S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{selected_video:f});curBeat()._view='video';drawMedia();renderBoardIf()});
+const viewRender=()=>{const b=curBeat();if(!b)return;b._view='render';drawMedia()};
 const delMedia=guard(async f=>{if(!confirm('Delete this file?'))return;S.project=await api(`/api/projects/${P().id}/beats/${S.open}/media`,'DELETE',{file:f});drawMedia();renderBoardIf()});
 const uploadImg=guard(async inp=>{const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);S.project=await api(`/api/projects/${P().id}/beats/${S.open}/upload-image`,'POST',fd);inp.value='';toast2('Image added. This clip will now open on it.');openBeat(S.open)});
 const approveStill=guard(async()=>{const b=curBeat();const on=!b.still_ok;S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{still_ok:on});drawMedia();renderBoardIf();if(on){const nx=P().beats.findIndex(x=>!x.still_ok);toast2(nx>=0?`Still approved. Next: scene ${nx+1}. Use Tools, “Make the next still”.`:'Every still is approved. Now render the clips.')}});
 const nextStill=guard(async()=>{const r=await api(`/api/projects/${P().id}/next-still`,'POST',{});toast2(`Making the still for scene ${r.scene}. Open it when it finishes, then approve it.`);pollJobs();openBeat(P().beats[r.scene-1].id)});
 const genImg=guard(async n=>{await api(`/api/projects/${P().id}/beats/${S.open}/image`,'POST',{count:n});pollJobs()});
-const genVid=guard(async be=>{if(document.activeElement)document.activeElement.blur();await new Promise(r=>setTimeout(r,250));const b=curBeat();if(b){b._view='image';const v=$('#dMedia .stage video');if(v){try{v.pause()}catch(e){}}}await api(`/api/projects/${P().id}/beats/${S.open}/video`,'POST',{backend:be,seconds:beatSecs(curBeat())});toast2('Video queued. It runs one at a time after any earlier ComfyUI jobs.');drawMedia();pollJobs()});
+const genVid=guard(async be=>{if(document.activeElement)document.activeElement.blur();await new Promise(r=>setTimeout(r,250));const b=curBeat();if(b){b._view='render';const v=$('#dMedia .stage video');if(v){try{v.pause()}catch(e){}}}await api(`/api/projects/${P().id}/beats/${S.open}/video`,'POST',{backend:be,seconds:beatSecs(curBeat())});toast2('Video queued. It runs one at a time after any earlier ComfyUI jobs.');drawMedia();pollJobs()});
 const rewritePrompts=guard(async()=>{
   const ok=await askModal({
     title:'Rewrite this scene?',
