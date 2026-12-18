@@ -1,7 +1,7 @@
 {
   "1": {
     "inputs": {
-      "unet_name": "krea2_turbo_fp8_scaled.safetensors",
+      "unet_name": "Krea2\\krea2_turbo_fp8.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -11,7 +11,7 @@
   },
   "2": {
     "inputs": {
-      "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+      "clip_name": "Krea2\\qwen3vl_4b_fp8_scaled.safetensors",
       "type": "krea2",
       "device": "default"
     },
@@ -22,7 +22,7 @@
   },
   "3": {
     "inputs": {
-      "vae_name": "qwen_image_vae.safetensors"
+      "vae_name": "Krea2\\qwen_image_vae.safetensors"
     },
     "class_type": "VAELoader",
     "_meta": {

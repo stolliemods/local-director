@@ -39,7 +39,8 @@ CONFIG_PATH = DATA / "config.json"
 writer.DEBUG_FILE = DATA / "last_reply.txt"
 DEFAULT_H3 = BASE / "default_workflows" / "video_minimax.json"
 # Best-effort flat API stub (not an official Comfy template export): prompt + size for Krea 2 Turbo T2I.
-# Needs local Comfy weights; users replace via Setup → Workflows (Export API). See krea_workflow().
+# Loaders use Krea2\… model names as listed by Comfy when weights live in models/.../Krea2/.
+# Users replace via Setup → Workflows (Export API). See krea_workflow().
 DEFAULT_KREA = BASE / "default_workflows" / "image_krea.json"
 for _p in (PROJECTS, WORKFLOWS):
     _p.mkdir(parents=True, exist_ok=True)
