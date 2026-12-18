@@ -517,6 +517,14 @@ const exportAll=guard(async()=>{const r=await api(`/api/projects/${P().id}/expor
 /* ---------- SCENE DRAWER ---------- */
 function openBeat(id){S.open=id;$('#drawer').classList.add('open');drawFields();drawMedia();document.querySelectorAll('.scene').forEach(el=>el.classList.toggle('open',el.getAttribute('onclick')===`openBeat('${id}')`))}
 function closeDrawer(){S.open=null;const d=$('#drawer');d.classList.remove('open','full','narrow');document.querySelectorAll('.scene.open').forEach(el=>el.classList.remove('open'))}
+document.addEventListener('click',e=>{
+  const d=$('#drawer');
+  if(!d||!d.classList.contains('open')||d.classList.contains('full'))return;
+  if(e.target.closest('#drawer,#jobs,header,#modal,#toast,.scene,button,a,input,select,textarea,summary,label,.menu'))return;
+  if(!e.target.closest('#main')&&e.target!==document.body)return;
+  const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#drawer'))ae.blur();
+  closeDrawer();
+});
 function drawerPref(k,v){if(v===undefined)return store.get('ld_drawer')[k];store.set('ld_drawer',k,v)}
 function applyDrawerLayout(){
   const d=$('#drawer');if(!d||!d.classList.contains('open'))return;
