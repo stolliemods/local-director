@@ -2857,26 +2857,8 @@ def api_mapping(slot):
 
 
 # --------------------------------------------------------------------------- main
-class _QuietPollAccess(logging.Filter):
-    """Hide noisy UI GETs from the Werkzeug access log (polls, media Range, h3-prompt)."""
-
-    _SKIP = re.compile(
-        r'"GET /(?:'
-        r'api/(?:jobs|status)(?:\?[^ ]*)?'
-        r'|media/[^"\s]+'
-        r'|api/projects/[^/]+/beats/[^/]+/h3-prompt'
-        r') HTTP/'
-    )
-
-    def filter(self, record):
-        try:
-            msg = record.getMessage()
-        except Exception:
-            return True
-        return self._SKIP.search(msg) is None
-
-
-logging.getLogger("werkzeug").addFilter(_QuietPollAccess())
+# Access lines ("GET /… 200") are pure spam once the UI is open; keep WARNING+ for real faults.
+logging.getLogger("werkzeug").setLevel(logging.WARNING)
 
 for _lane in LANES:
     threading.Thread(target=worker, args=(_lane,), daemon=True).start()
