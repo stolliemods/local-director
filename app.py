@@ -349,7 +349,7 @@ LANES = {"llm": queue.Queue(), "comfy": queue.Queue(), "tools": queue.Queue()}
 
 def submit(lane, kind, label, fn, pid=None, bid=None):
     job = {"id": uuid.uuid4().hex[:10], "lane": lane, "kind": kind, "label": label, "pid": pid, "bid": bid,
-           "status": "queued", "message": "Waiting in queue", "progress": 0.0, "error": None,
+           "status": "queued", "stage": "", "message": "Waiting in queue", "progress": 0.0, "error": None,
            "cancel": False, "created": time.time()}
     with LOCK:
         JOBS[job["id"]] = job
@@ -373,18 +373,22 @@ def worker(lane):
             job["status"] = "cancelled"
             continue
         job["status"] = "running"
+        job["stage"] = ""
         job["message"] = "Starting"
         try:
             fn(job)
             job["status"] = "done"
             job["progress"] = 1.0
+            job["stage"] = ""
             job["message"] = "Done"
         except Cancelled:
             job["status"] = "cancelled"
+            job["stage"] = ""
             job["message"] = "Cancelled"
         except Exception as e:  # noqa
             job["status"] = "error"
             job["error"] = str(e)
+            job["stage"] = ""
             job["message"] = str(e)
 
 
@@ -786,9 +790,16 @@ def orientation():
 
 
 
+def _set_stage(job, stage):
+    """Keep the durable scene/phase line; stream notify appends under it instead of replacing it."""
+    job["stage"] = stage or ""
+    job["message"] = stage or ""
+
+
 def _notify(job):
     def say(msg):
-        job["message"] = msg
+        stage = (job.get("stage") or "").strip()
+        job["message"] = f"{stage} — {msg}" if stage else msg
     return say
 
 
@@ -812,7 +823,7 @@ def enforce_speech(job, pid, only_ids=None):
     for n, (bid, chunks) in enumerate(todo):
         if job["cancel"]:
             raise Cancelled()
-        job["message"] = f"Dialogue too long for one clip: splitting scene {n + 1} of {len(todo)} into {len(chunks)} clips..."
+        _set_stage(job, f"Dialogue too long for one clip: splitting scene {n + 1} of {len(todo)} into {len(chunks)} clips...")
         proj = load_project(pid)
         beat = next(b for b in proj["beats"] if b["id"] == bid)
         parts = writer.resplit(llm, proj, beat, chunks, _notify(job), lambda: job["cancel"])
@@ -873,8 +884,8 @@ def write_scripts(job, pid, indexes_by_id, enforce=True):
             done += 1
             continue
         job["progress"] = done / total
-        job["message"] = (f"Writing scenes {batch[0] + 1}-{batch[-1] + 1} of {len(proj['beats'])} "
-                          f"with {writer.writer_label(llm)}")
+        _set_stage(job, (f"Writing scenes {batch[0] + 1}-{batch[-1] + 1} of {len(proj['beats'])} "
+                         f"with {writer.writer_label(llm)}"))
         try:
             result = writer.write_batch(llm, proj, batch, _notify(job), lambda: job["cancel"])
         except RuntimeError as e:
@@ -907,7 +918,7 @@ def job_score(pid):
         if not proj["beats"]:
             raise RuntimeError("Plan the storyboard first. The music is written from the scenes.")
         llm = cfg()["llm"]
-        job["message"] = f"Writing the music plan with {writer.writer_label(llm)}..."
+        _set_stage(job, f"Writing the music plan with {writer.writer_label(llm)}...")
         cues = writer.score_plan(llm, proj, _notify(job), lambda: job["cancel"])
         if not cues:
             raise RuntimeError("The writer returned no music cues. Try again.")
@@ -918,6 +929,7 @@ def job_score(pid):
 def job_split_speech(pid):
     def run(job):
         n = enforce_speech(job, pid)
+        _set_stage(job, "")
         job["message"] = f"Done: {n} scene(s) split." if n else "Nothing to split: every scene's dialogue already fits one clip."
     return run
 
@@ -938,7 +950,7 @@ def job_staging(pid):
         proj = load_project(pid)
         if not proj["beats"]:
             raise RuntimeError("Plan the storyboard first. The staging is planned from the scenes.")
-        job["message"] = "Planning positions and shots..."
+        _set_stage(job, "Planning positions and shots...")
         total = len(staging.scenes(proj["beats"]))
         plan = {}
         nums = list(range(1, total + 1))
@@ -947,12 +959,13 @@ def job_staging(pid):
                 raise Cancelled()
             part = nums[k:k + 5]
             job["progress"] = k / max(1, total)
-            job["message"] = f"Planning positions and shots for scenes {part[0]}-{part[-1]} of {total}"
+            _set_stage(job, f"Planning positions and shots for scenes {part[0]}-{part[-1]} of {total}")
             proj = load_project(pid)
             got = writer.staging_plan(llm, proj, part, _notify(job), lambda: job["cancel"])
             plan.update(got)
             update_project(pid, lambda p, got=got: staging.apply_plan(p, got))
         update_project(pid, lambda p: staging.fix_variety(p["beats"]))
+        _set_stage(job, "")
         job["message"] = "Positions and shots set. Now press 'Rewrite image prompts' so the pictures use them."
     return run
 
@@ -965,7 +978,7 @@ def job_costumes(pid, redo):
         if redo or not proj.get("costumes"):
             if not proj["theme"].strip():
                 raise RuntimeError("Write your story first.")
-            job["message"] = "Deciding what each character wears..."
+            _set_stage(job, "Deciding what each character wears...")
             found = writer.costume_plan(llm, proj, _notify(job), lambda: job["cancel"])
             if not found:
                 raise RuntimeError("The writer gave no costumes. Add at least one character photo, or write them yourself in the Costumes box.")
@@ -982,7 +995,7 @@ def job_costumes(pid, redo):
             pos = {b["id"]: i for i, b in enumerate(proj["beats"])}
             chunk = [pos[i] for i in ids[done:done + step] if i in pos]
             job["progress"] = done / max(1, len(ids))
-            job["message"] = f"Choosing outfits for scenes {done + 1}-{done + len(chunk)} of {len(ids)}"
+            _set_stage(job, f"Choosing outfits for scenes {done + 1}-{done + len(chunk)} of {len(ids)}")
             got = writer.assign_outfits(llm, proj, chunk, _notify(job), lambda: job["cancel"]) if chunk else {}
             new = {proj["beats"][k]["id"]: v for k, v in got.items()}
 
@@ -993,6 +1006,7 @@ def job_costumes(pid, redo):
             update_project(pid, apply)
             done += step
         update_project(pid, apply_costumes)
+        _set_stage(job, "")
         job["message"] = "Costumes set. Now press 'Rewrite image prompts' so the pictures use them."
     return run
 
@@ -1004,7 +1018,7 @@ def job_plan(pid):
             raise RuntimeError("Write your story first.")
         llm = cfg()["llm"]
         if not proj.get("costumes") and proj.get("use_costumes", True):
-            job["message"] = "Deciding what each character wears..."
+            _set_stage(job, "Deciding what each character wears...")
             try:
                 found = writer.costume_plan(llm, proj, _notify(job), lambda: job["cancel"])
             except Cancelled:
@@ -1016,7 +1030,7 @@ def job_plan(pid):
                     p["costumes"] = found
                 update_project(pid, put_costumes)
                 proj = load_project(pid)
-        job["message"] = f"Reading your story and planning beats with {writer.writer_label(llm)}..."
+        _set_stage(job, f"Reading your story and planning beats with {writer.writer_label(llm)}...")
         d = writer.outline(llm, proj, _notify(job), lambda: job["cancel"])
         raw = [b for b in d.get("beats", []) if isinstance(b, dict)]
         if len(raw) < 1:
@@ -1053,13 +1067,15 @@ def job_plan(pid):
 
         update_project(pid, apply_outline)
         try:  # positions and shots are planned before the scripts so every script keeps to them
-            job["message"] = "Planning positions and shots..."
+            _set_stage(job, "Planning positions and shots...")
             proj = load_project(pid)
             total = len(staging.scenes(proj["beats"]))
             for k in range(1, total + 1, 5):
                 if job["cancel"]:
                     raise Cancelled()
-                got = writer.staging_plan(llm, load_project(pid), list(range(k, min(total, k + 4) + 1)), _notify(job), lambda: job["cancel"])
+                part = list(range(k, min(total, k + 4) + 1))
+                _set_stage(job, f"Planning positions and shots for scenes {part[0]}-{part[-1]} of {total}")
+                got = writer.staging_plan(llm, load_project(pid), part, _notify(job), lambda: job["cancel"])
                 update_project(pid, lambda p, got=got: staging.apply_plan(p, got))
             update_project(pid, lambda p: staging.fix_variety(p["beats"]))
         except Cancelled:
@@ -1074,6 +1090,7 @@ def job_write_missing(pid):
     def run(job):
         ids = [b["id"] for b in load_project(pid)["beats"] if not b.get("action") and not b.get("legacy_prompt")]
         if not ids:
+            _set_stage(job, "")
             job["message"] = "Every scene already has a script."
             return
         write_scripts(job, pid, ids)
@@ -1095,7 +1112,7 @@ def job_rewrite_images(pid):
             pos = {b["id"]: i for i, b in enumerate(proj["beats"])}
             chunk = [pos[i] for i in ids[done:done + step] if i in pos]
             job["progress"] = done / len(ids)
-            job["message"] = f"Rewriting image prompts for {image_model().upper()}: scenes {done + 1}-{done + len(chunk)} of {len(ids)}"
+            _set_stage(job, f"Rewriting image prompts for {image_model().upper()}: scenes {done + 1}-{done + len(chunk)} of {len(ids)}")
             got = writer.rewrite_images(llm, proj, chunk, _notify(job), lambda: job["cancel"]) if chunk else {}
             new = {proj["beats"][k]["id"]: v for k, v in got.items()}
 
@@ -2355,8 +2372,10 @@ def api_open(pid):
 
 # --------------------------------------------------------------------------- routes: jobs
 def job_public(j):
-    return {k: j[k] for k in ("id", "lane", "kind", "label", "pid", "bid", "status", "message", "progress",
-                              "error", "created")}
+    out = {k: j[k] for k in ("id", "lane", "kind", "label", "pid", "bid", "status", "message", "progress",
+                             "error", "created")}
+    out["stage"] = j.get("stage") or ""
+    return out
 
 
 @app.route("/api/jobs")
@@ -2373,6 +2392,7 @@ def api_job_cancel(jid):
     j["cancel"] = True
     if j["status"] == "queued":
         j["status"] = "cancelled"
+        j["stage"] = ""
         j["message"] = "Cancelled"
     return jsonify(job_public(j))
 

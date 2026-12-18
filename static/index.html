@@ -61,9 +61,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .mute{color:var(--mute)}
 #jobs{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:8px 16px;display:flex;gap:10px;overflow-x:auto;z-index:30;min-height:52px;align-items:center}
-.job{flex:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;min-width:220px;max-width:340px}
+.job{flex:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;min-width:220px;max-width:420px}
 .job.running{border-color:var(--accent)}.job.error{border-color:var(--err)}
 .job .m{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .m.phase{color:var(--text)}
 .bar{height:3px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
 #drawer{position:fixed;top:56px;right:0;bottom:52px;width:min(640px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:20;overflow:auto;padding:16px;display:none;box-shadow:-20px 0 40px #0008}
 #drawer.open{display:block}
@@ -644,8 +645,16 @@ async function pollJobs(){
   jobs.forEach(j=>{if(['done','error','cancelled'].includes(j.status)&&!S.seenDone.has(j.id)){S.seenDone.add(j.id);if(S.jobsLoaded){finished=true;if(j.kind==='editor_export'&&j.status==='done')S.dl=j.pid;if(j.status==='error')toast(`${j.label} failed: ${j.error}`)}}});
   S.jobsLoaded=true;S.jobs=jobs;
   const show=jobs.slice(-8);
+  const jobDetail=j=>{
+    const stage=(j.stage||'').trim(), msg=j.message||'';
+    if(stage&&msg.startsWith(stage)){
+      const rest=msg.slice(stage.length).replace(/^ — /,'');
+      return `<div class="m phase" title="${esc(msg)}">${esc(stage)}</div>${rest?`<div class="m" title="${esc(msg)}">${esc(rest)}</div>`:''}`;
+    }
+    return `<div class="m" title="${esc(msg)}">${esc(msg)}</div>`;
+  };
   $('#jobs').innerHTML=show.length?show.map(j=>`<div class="job ${j.status}"><b>${esc(j.label)}</b> <span class="mute">· ${j.status}</span>${j.status==='queued'||j.status==='running'?` <button class="x" style="font-size:12px" onclick="cancelJob('${j.id}')">cancel</button>`:''}
-    <div class="m" title="${esc(j.message)}">${esc(j.message)}</div>${j.status==='running'?`<div class="bar"><i style="width:${Math.round(j.progress*100)}%"></i></div>`:''}</div>`).join('')+`<button class="b s" style="flex:none" onclick="clearJobs()">clear</button>`:'<span class="mute">No jobs running. Image and video renders queue here and run one at a time.</span>';
+    ${jobDetail(j)}${j.status==='running'?`<div class="bar"><i style="width:${Math.round(j.progress*100)}%"></i></div>`:''}</div>`).join('')+`<button class="b s" style="flex:none" onclick="clearJobs()">clear</button>`:'<span class="mute">No jobs running. Image and video renders queue here and run one at a time.</span>';
   if(finished&&P()){
     S.project=await api('/api/projects/'+P().id);loadProjects();
     if(S.dl){const id=S.dl;S.dl=null;toast2('Export ready. Your download is starting.');location.href='/editor-export/'+id}
