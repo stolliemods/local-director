@@ -211,7 +211,7 @@ def chat(llm, system, user, json_mode=True, notify=None, cancelled=None):
     url = o["url"].rstrip("/")
     if not url.endswith("/v1"):
         url += "/v1"
-    body = {"model": o["model"], "messages": msgs, "temperature": o["temperature"], "max_tokens": 65536,
+    body = {"model": o["model"], "messages": msgs, "temperature": o["temperature"], "max_tokens": 131072,
             "stream": True}
     name = "NVIDIA" if "nvidia" in url else "the writer API"
     if "nemotron" in o["model"].lower():
