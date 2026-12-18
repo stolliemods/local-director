@@ -477,7 +477,7 @@ def comfy_tqdm_interval(secs):
 
 
 def comfy_tqdm_meter(n, total, elapsed):
-    """Compact tqdm-style meter: '45% 18/40 [00:12<00:15, 1.45s/it]'."""
+    """Compact tqdm-style meter: '45% 18/40 [00:12<00:15]'."""
     n = max(0, int(n or 0))
     total = max(0, int(total or 0))
     elapsed = max(0.0, float(elapsed or 0.0))
@@ -487,12 +487,10 @@ def comfy_tqdm_meter(n, total, elapsed):
     el_s = comfy_tqdm_interval(elapsed)
     if n <= 0 or elapsed <= 0:
         return f"{pct}% {n}/{total} [{el_s}<?, ?]"
-    rate = n / elapsed  # it/s
-    inv = 1.0 / rate
-    rate_fmt = f"{inv:.2f}s/it" if inv > 1 else f"{rate:.2f}it/s"
+    rate = n / elapsed  # it/s, used only for ETA
     remaining = (total - n) / rate if n < total else 0.0
     rem_s = comfy_tqdm_interval(remaining)
-    return f"{pct}% {n}/{total} [{el_s}<{rem_s}, {rate_fmt}]"
+    return f"{pct}% {n}/{total} [{el_s}<{rem_s}]"
 
 
 def comfy_history_result(url, pid, wf_note=""):
