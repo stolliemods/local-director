@@ -87,7 +87,7 @@ Each **beat** (scene) comes from `blank_beat()` — keep new fields defaulted th
 
 Workflow slots: `image`, `image_ph3`, `image_ideogram`, `image_krea`, `video_ltx`, `video_minimax`.
 
-`film.image_model`: `qwen` | `ph3` | `ideogram` | `krea`. Krea resolves like MiniMax: uploaded `data/workflows/image_krea.json` if valid, else `default_workflows/image_krea.json` (`krea_workflow()`).
+`film.image_model`: `qwen` | `ph3` | `ideogram` | `krea`. Qwen and Krea resolve like MiniMax: uploaded `data/workflows/image.json` / `image_krea.json` if valid, else `default_workflows/image.json` / `image_krea.json` (`qwen_workflow()` / `krea_workflow()`).
 
 ## Job lanes
 

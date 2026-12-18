@@ -42,6 +42,9 @@ DEFAULT_H3 = BASE / "default_workflows" / "video_minimax.json"
 # Loaders use Krea2\… model names as listed by Comfy when weights live in models/.../Krea2/.
 # Users replace via Setup → Workflows (Export API). See krea_workflow().
 DEFAULT_KREA = BASE / "default_workflows" / "image_krea.json"
+# Best-effort Qwen-Image 2.1 edit-style stub: TextEncodeQwenImage21 + 4 LoadImage refs (PROMPT_HERE).
+# Install Qwen-Image 2.1 UNET/CLIP/VAE in Comfy; replace via Setup. See qwen_workflow().
+DEFAULT_QWEN = BASE / "default_workflows" / "image.json"
 for _p in (PROJECTS, WORKFLOWS):
     _p.mkdir(parents=True, exist_ok=True)
 
@@ -693,6 +696,8 @@ def wf_path(slot):
 def load_wf(slot):
     if slot == "image_krea":
         return krea_workflow()[0]
+    if slot == "image":
+        return qwen_workflow()[0]
     p = wf_path(slot)
     if not p.exists():
         raise RuntimeError(f"No workflow loaded for '{slot}'. Go to Setup -> Workflows and upload your API-format JSON.")
@@ -831,6 +836,8 @@ def guess_mapping(slot, wf):
                 s = prompt_score(n, k, v)
                 if slot == "image_ideogram" and "high_level_description" in v:
                     s = 2000
+                if slot == "image" and n.get("class_type") == "TextEncodeQwenImage21" and k == "prompt":
+                    s = max(s, 1500)
                 if s > best_score:
                     best, best_score = {"node": nid, "field": k}, s
     if best:
@@ -1611,6 +1618,7 @@ def job_image(pid, bid, count, after=None):
                 wf = build_workflow("image_krea", prompt, width=film.get("width") or None,
                                     height=film.get("height") or None)
             else:
+                ensure_qwen_mapping()
                 wf = build_workflow("image", prompt, refs=uploaded, width=film["width"], height=film["height"])
             job["message"] = f"Rendering image (take {k + 1}/{count})"
             outs = comfy_run(wf, job)
@@ -1686,6 +1694,54 @@ def ensure_krea_mapping():
         c["mappings"]["image_krea"] = guess_mapping("image_krea", wf)
         save_cfg(c)
     return c["mappings"]["image_krea"]
+
+
+def check_qwen_workflow(wf):
+    """Light check: API format, mappable prompt, Save Image, and at least one Load Image for refs."""
+    if not is_api_format(wf):
+        raise RuntimeError("That doesn't look like an API-format ComfyUI workflow. Use Workflow -> Export (API).")
+    g = guess_mapping("image", wf)
+    if "prompt" not in g:
+        raise RuntimeError("The Qwen workflow needs a prompt text field the app can fill in "
+                           "(put PROMPT_HERE in the TextEncodeQwenImage21 prompt box before exporting).")
+    savers = [n for n in wf.values()
+              if n.get("class_type") in ("SaveImage", "PreviewImage", "SaveImageWebsocket")
+              or str(n.get("class_type", "")).startswith("Save")]
+    if not savers:
+        raise RuntimeError("The Qwen workflow needs a Save Image node.")
+    if not any(g.get(f"ref{i}") for i in range(1, 5)):
+        raise RuntimeError("The Qwen workflow needs Load Image nodes for reference pictures (map ref1–ref4 in Setup).")
+
+
+def qwen_workflow():
+    """The uploaded Qwen image workflow if usable, otherwise the one shipped with the app.
+
+    Built-in is a best-effort Qwen-Image 2.1 edit-style stub (TextEncodeQwenImage21 + 4 refs),
+    not an official Comfy template export. Install Qwen-Image 2.1 weights; replace via Setup.
+    """
+    p = wf_path("image")
+    if p.exists():
+        wf = json.loads(p.read_text("utf-8"))
+        try:
+            check_qwen_workflow(wf)
+            return wf, "your uploaded workflow"
+        except RuntimeError:
+            pass
+    if DEFAULT_QWEN.exists():
+        wf = json.loads(DEFAULT_QWEN.read_text("utf-8"))
+        check_qwen_workflow(wf)
+        return wf, "built-in Qwen-Image 2.1 workflow"
+    raise RuntimeError("Upload your Qwen-Image 2.1 workflow in Setup.")
+
+
+def ensure_qwen_mapping():
+    """Make sure Setup mappings exist for the active Qwen graph (built-in or uploaded)."""
+    wf, _ = qwen_workflow()
+    c = cfg()
+    if not (c["mappings"].get("image") or {}).get("prompt"):
+        c["mappings"]["image"] = guess_mapping("image", wf)
+        save_cfg(c)
+    return c["mappings"]["image"]
 
 
 def h3_plan(proj, i):
@@ -2701,15 +2757,21 @@ def api_workflow(slot):
                 check_krea_workflow(wf)
             except RuntimeError as e:
                 raise ApiError(str(e))
+        if slot == "image":
+            try:
+                check_qwen_workflow(wf)
+            except RuntimeError as e:
+                raise ApiError(str(e))
         p.write_text(json.dumps(wf), "utf-8")
         c = cfg()
         c["mappings"][slot] = guess_mapping(slot, wf)
         if slot == "video_minimax":
             c["minimax"]["skip_loras"] = []
         save_cfg(c)
-    if slot == "image_krea":
+
+    def _builtin_slot_payload(resolve):
         try:
-            wf, source = krea_workflow()
+            wf, source = resolve()
         except RuntimeError:
             return jsonify({"exists": False, "nodes": [], "mapping": {}, "source": None, "uploaded": False})
         c = cfg()
@@ -2720,6 +2782,11 @@ def api_workflow(slot):
             mapping = c["mappings"][slot]
         return jsonify({"exists": True, "nodes": inspect_wf(wf), "mapping": mapping,
                         "guess": guess_mapping(slot, wf), "source": source, "uploaded": p.exists()})
+
+    if slot == "image_krea":
+        return _builtin_slot_payload(krea_workflow)
+    if slot == "image":
+        return _builtin_slot_payload(qwen_workflow)
     if not p.exists():
         return jsonify({"exists": False, "nodes": [], "mapping": {}})
     wf = json.loads(p.read_text("utf-8"))
@@ -2740,6 +2807,8 @@ def api_guess(slot):
 def api_mapping(slot):
     if slot == "image_krea":
         krea_workflow()  # ensure a graph exists (built-in or uploaded) before saving maps
+    elif slot == "image":
+        qwen_workflow()
     else:
         wf_path(slot)
     m = request.get_json(force=True)

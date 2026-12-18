@@ -21,6 +21,7 @@ Media-pipeline changes that keep workflow slot mappings, picture slot limits, co
 | Ideogram JSON sanitize | `ideogram.py` |
 | P-H3 still paragraph | `ph3img.py` |
 | Default MiniMax graph | `default_workflows/video_minimax.json` |
+| Default Qwen-Image 2.1 edit-style stub | `default_workflows/image.json` |
 | Default Krea 2 Turbo T2I stub | `default_workflows/image_krea.json` |
 | User graphs | `data/workflows/<slot>.json` |
 
@@ -32,6 +33,7 @@ Media-pipeline changes that keep workflow slot mappings, picture slot limits, co
 - Mapping roles live in `config.mappings[slot]` as `{role: {node, field}}`.
 - `guess_mapping` suggests roles; Setup UI lets the user fix them.
 - MiniMax: `h3.check_workflow` then `h3.build(...)` patches prompt, images, frames, LoRAs.
+- Qwen: `check_qwen_workflow` / `qwen_workflow()` (uploaded if valid, else built-in); `load_wf("image")` falls back so Setup maps the active graph. Built-in is a best-effort edit-style stub (TextEncodeQwenImage21 + 4 refs), not an official Comfy template.
 - Krea: `check_krea_workflow` / `krea_workflow()` (uploaded if valid, else built-in); `load_wf("image_krea")` falls back so Setup maps the active graph. Built-in is a best-effort flat Turbo T2I stub (prompt + size), not an official Comfy template.
 
 ## Reference pictures
@@ -50,7 +52,7 @@ Group photo (`kind: group` + `members` string): one picture stands in for severa
 
 1. Resolve `image_model()` → qwen / ph3 / ideogram / krea  
 2. Build inputs (`still_inputs` / `ph3_inputs` / `ideogram_inputs`; krea: no refs)  
-3. Inject prompt + images into mapped workflow (`build_workflow`; krea uses `ensure_krea_mapping` + `image_krea`); `comfy_run`  
+3. Inject prompt + images into mapped workflow (`build_workflow`; qwen uses `ensure_qwen_mapping` + `image`; krea uses `ensure_krea_mapping` + `image_krea`); `comfy_run`  
 4. Save under project media; update beat `images` / selection; clearing approval when appropriate  
 
 Qwen chaining: scene N can use previous selected still as Picture 1 when `still_follow` is true.  
@@ -97,5 +99,6 @@ Staging sentences enter video via `staging.short_text` (moves included); stills 
 - [ ] Child scene renders without LoRAs  
 - [ ] Outfit photo sent after face when letter matches; dropped before faces if over slot count  
 - [ ] Ideogram prompts pass `ideogram.problems` / length cap  
+- [ ] Qwen still uses `image` / built-in fallback; still-follow refs when enabled  
 - [ ] Krea still uses `image_krea` / built-in fallback; no still-follow dependency  
 - [ ] Join and editor-export still produce playable / importable outputs

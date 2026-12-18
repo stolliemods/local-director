@@ -19,7 +19,7 @@ Everything runs on your own PC. The writer can be Ollama (offline), Gemini, or a
 
 ## What you need
 - A Windows PC with Python 3 installed (tick "Add Python to PATH" when you install it).
-- ComfyUI, running (default `http://127.0.0.1:8188`), with the workflows you want to use: a MiniMax H3 video workflow, and for stills either the built-in Krea 2 Turbo graph (plus Krea weights in Comfy) or a Qwen / P-H3 / Ideogram image workflow you upload.
+- ComfyUI, running (default `http://127.0.0.1:8188`), with the workflows you want to use: a MiniMax H3 video workflow, and for stills either a built-in Qwen-Image 2.1 or Krea 2 Turbo graph (plus the matching weights in Comfy) or a P-H3 / Ideogram image workflow you upload.
 - A writer: Ollama with a model, or an API key for Gemini or an NVIDIA / OpenAI-compatible service.
 
 ## Quick start
@@ -58,6 +58,7 @@ Scenes with a child are kept age-appropriate and rendered without any LoRA. Body
 ## ComfyUI
 - Default URL `http://127.0.0.1:8188`. Start ComfyUI before rendering.
 - A MiniMax H3 video workflow is included in `default_workflows/`. To use a changed one: Workflow -> Export (API), upload it in the MiniMax slot.
+- A Qwen-Image 2.1 still workflow stub is included in `default_workflows/image.json` (edit-style: TextEncodeQwenImage21 + 4 Load Image refs). Install the Qwen-Image 2.1 weights in Comfy yourself; replace the graph in Setup if you use a different one (Workflow -> Export (API)).
 - A Krea 2 Turbo still workflow stub is also included in `default_workflows/image_krea.json` (flat API export: prompt + size). Install the Krea weights in Comfy yourself; replace the graph in Setup if you use a different one (Workflow -> Export (API)).
 - The app writes its own MiniMax prompt, so the workflow's prompt upsampler is skipped.
 - Setup lists the workflow's LoRAs. Untick any you don't want applied to every clip.
@@ -67,7 +68,7 @@ Scenes with a child are kept age-appropriate and rendered without any LoRA. Body
 ### Choose the image model for the stills
 Setup -> "Image model for the stills": Qwen-Image 2.1, P-H3 image, Ideogram or Krea 2 (Turbo). Set it before writing the scripts; the writer then writes each scene's image prompt for that model. Prompts you already wrote still work with any model, and "Rewrite image prompts" redoes them for the model you picked.
 
-- **Qwen-Image 2.1:** each still (from scene 2) uses the previous scene's selected still as picture 1, then the selected people, then places if a slot is free. Map enough "Reference image" slots in Setup (3 for two people). Untick "Still follows the previous scene's still" when the place or time changes. "Qwen stills" makes the missing ones in order. "Redo stills from this scene onward" remakes the rest after you change one.
+- **Qwen-Image 2.1:** each still (from scene 2) uses the previous scene's selected still as picture 1, then the selected people, then places if a slot is free. A built-in edit-style workflow ships with the app; upload an API export in the "Image workflow (Qwen-Image 2.1)" slot to replace it. Map enough "Reference image" slots in Setup (3 for two people). Untick "Still follows the previous scene's still" when the place or time changes. "Qwen stills" makes the missing ones in order. "Redo stills from this scene onward" remakes the rest after you change one. Install the Qwen-Image 2.1 weights (UNET / CLIP / VAE) in Comfy yourself.
 - **P-H3 image:** upload your P-H3 API workflow in the "Image workflow (P-H3 image)" slot and check Picture 1 to 9. Prompts follow MiniMax's edit guide: one paragraph that defines `<Subject N>` / `<Picture N>`, states the target image and how each subject is preserved, then the scene. When a still follows the previous one, the previous still is Picture 1.
 - **Ideogram (JSON prompt):** the writer writes every scene's image prompt as an Ideogram 4.0 JSON object (high_level_description, style_description, compositional_deconstruction with background and elements). The app checks and tidies it before sending (key order, upper-case hex colours, bbox 0-1000 with Y first, no code fences, 9000-character cap) and puts it into the prompt box of your Ideogram workflow (Setup -> Image workflow (Ideogram)). Ideogram has no reference photos, so fill in each character's **Look** in the cast. Optional: layout boxes (bbox) and Ideogram width / height. Format source: https://docs.ideogram.ai/prompting/json-prompting
 - **Krea 2 (Turbo):** text-to-image stills through ComfyUI. A built-in flat Turbo workflow ships with the app; upload an API export in the "Image workflow (Krea 2 Turbo)" slot to replace it. No reference photos and no still-follow chain in v1 — fill in each character's **Look** in the cast (and wardrobe) so faces stay consistent. Prefer still sizes about 1024–2048. You must install the Krea 2 Turbo weights (and matching text encoder / VAE) in Comfy yourself and follow the Krea AI Community License.
