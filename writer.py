@@ -105,8 +105,8 @@ def _stream(url, body, headers, name, read_line, idle, notify=None, cancelled=No
         for raw in r.iter_lines(chunk_size=None):
             if cancelled and cancelled():
                 raise RuntimeError("Cancelled")
-            if time.time() - started > 1200:
-                raise RuntimeError(f"{name} ran for 20 minutes without finishing. Try a faster model.")
+            if time.time() - started > 3600:
+                raise RuntimeError(f"{name} ran for 60 minutes without finishing. Try a faster model.")
             line = raw.decode("utf-8", "replace").strip()
             if line.startswith("data:"):
                 line = line[5:].strip()
