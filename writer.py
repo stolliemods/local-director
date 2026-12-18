@@ -417,7 +417,7 @@ Return every beat in the same JSON shape, corrected where needed, plus "note": a
 {"beats": [{"n": 1, "shot": "", "action": "", "camera": "", "dialogue": [{"speaker": "", "delivery": "", "line": ""}], "sound": "", "image_prompt": "", "note": ""}]}"""
 
 
-IMAGE_MODEL = "qwen"  # "qwen", "ph3" or "ideogram"; app.py sets this before each job
+IMAGE_MODEL = "qwen"  # "qwen", "ph3", "ideogram" or "krea"; app.py sets this before each job
 IDEOGRAM_BOXES = False  # True: the writer also gives a bbox for each element (Setup tick box)
 ORIENT = "widescreen 16:9 landscape"
 HYPE_NOTE = ("Do not use these words anywhere: stunning, epic, cinematic, vibrant, hyper-detailed, 8k, masterpiece, "
@@ -446,6 +446,7 @@ IMGSPEC = {
     "qwen": "70-100 word English description of the opening still, with full appearance of everyone visible",
     "ph3": "90-130 word English description of the opening still as one paragraph, following the IMAGE PROMPT RULES",
     "ideogram": "a JSON OBJECT (not text) with high_level_description, style_description and compositional_deconstruction, exactly as the IMAGE PROMPT RULES show",
+    "krea": "70-120 word English paragraph describing the opening still, with full appearance of everyone visible from cast Look notes",
 }
 IMGRULES = {
     "qwen": """IMAGE PROMPT RULES: for every visible person write their clothes exactly as given in the beat's "wardrobe" (same
@@ -489,6 +490,21 @@ Write it as a JSON OBJECT, not as text, in exactly this shape:
 - Add a "text" element ONLY when words must be readable in the picture (a sign, a screen); otherwise leave text out.
 - @BOXES@
 - @HYPE@""",
+    "krea": """IMAGE PROMPT RULES (the "image_prompt" goes to the Krea 2 Turbo text-to-image model, composed for @ORIENT@).
+Write ONE natural English paragraph (not JSON, not bullet points) that describes the final photograph as it looks.
+- Open with the shot size and viewpoint, then the people in one moment, a few concrete objects, and the light with its
+  source and direction.
+- This model has no reference photos and does not know cast names. NEVER write a character's name in the prompt.
+  Describe each visible person fully: age and gender, build, face shape, skin tone, hair, facial hair, clothes (from
+  the beat's wardrobe, same garments and colours), pose, hands, facing direction, expression and where the eyes look.
+  Copy the cast "look" notes word for word every time that person appears, so they look the same in every scene.
+- The model sees no previous still, so every prompt stands alone: describe the place in full each time with the same
+  recurring details. Match the STYLE OF THE FILM (same lens feel and palette across scenes).
+- Show emotion only through posture, expression and distance. No editing commands.
+- No text, logos or watermark in the picture unless the story needs it; then give the exact short words in quotes
+  and where they sit.
+- @HYPE@
+- Keep it under 120 words.""",
 }
 
 
