@@ -237,6 +237,16 @@ a.b{display:inline-block;text-decoration:none;color:var(--text);border:1px solid
 select.outfit-sel{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .bimg i{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .stillbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:12px 0 6px}.stillbar b{margin-right:4px;font:600 13px Sora,sans-serif}
+/* themed confirm */
+#modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:24px;background:#05070acc;backdrop-filter:blur(8px)}
+#modal.open{display:flex}
+#modal .mbox{width:min(460px,100%);background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:14px;box-shadow:var(--shadow),0 0 0 1px #ffffff08 inset;padding:22px 24px 18px}
+#modal .mbox h3{margin:0 0 10px;font:700 17px/1.3 "Sora",sans-serif}
+#modal .mbox p{margin:0 0 10px;color:var(--mute);font-size:13.5px;line-height:1.55}
+#modal .mbox ul{margin:0 0 16px;padding:0 0 0 18px;color:var(--text);font-size:13.5px;line-height:1.55}
+#modal .mbox li{margin:0 0 6px}
+#modal .mbox li span{color:var(--mute)}
+#modal .macts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -257,6 +267,7 @@ select.outfit-sel{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 <div id="drawer"></div>
 <div id="jobs"></div>
 <div id="toast"></div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden></div>
 
 <script>
 const S={project:null,projects:[],jobs:[],status:{},config:null,tab:'story',open:null,wf:{},seenDone:new Set()};
@@ -271,6 +282,20 @@ async function api(path,method='GET',body){
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',7000)}
 const guard=fn=>async(...a)=>{try{return await fn(...a)}catch(e){toast(e.message)}};
+function askModal({title,body,ok='Proceed',cancel='Cancel'}){
+  return new Promise(resolve=>{
+    const m=$('#modal');
+    const finish=v=>{m.classList.remove('open');m.hidden=true;m.onclick=null;document.removeEventListener('keydown',onKey);resolve(v)};
+    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();finish(false)}};
+    m.innerHTML=`<div class="mbox" role="document">${title?`<h3 id="modalTitle">${esc(title)}</h3>`:''}${body}<div class="macts"><button class="b" type="button" data-a="no">${esc(cancel)}</button><button class="b p" type="button" data-a="yes">${esc(ok)}</button></div></div>`;
+    m.hidden=false;m.classList.add('open');
+    m.onclick=e=>{if(e.target===m)finish(false)};
+    m.querySelector('[data-a="no"]').onclick=()=>finish(false);
+    m.querySelector('[data-a="yes"]').onclick=()=>finish(true);
+    document.addEventListener('keydown',onKey);
+    requestAnimationFrame(()=>m.querySelector('[data-a="yes"]').focus());
+  });
+}
 const P=()=>S.project;
 const media=(k,f)=>`/media/${P().id}/${k}/${encodeURIComponent(f)}`;
 
@@ -658,7 +683,17 @@ const approveStill=guard(async()=>{const b=curBeat();const on=!b.still_ok;S.proj
 const nextStill=guard(async()=>{const r=await api(`/api/projects/${P().id}/next-still`,'POST',{});toast2(`Making the still for scene ${r.scene}. Open it when it finishes, then approve it.`);pollJobs();openBeat(P().beats[r.scene-1].id)});
 const genImg=guard(async n=>{await api(`/api/projects/${P().id}/beats/${S.open}/image`,'POST',{count:n});pollJobs()});
 const genVid=guard(async be=>{if(document.activeElement)document.activeElement.blur();await new Promise(r=>setTimeout(r,250));const b=curBeat();if(b){b._view='image';const v=$('#dMedia .stage video');if(v){try{v.pause()}catch(e){}}}await api(`/api/projects/${P().id}/beats/${S.open}/video`,'POST',{backend:be,seconds:beatSecs(curBeat())});toast2('Video queued. It runs one at a time after any earlier ComfyUI jobs.');drawMedia();pollJobs()});
-const rewritePrompts=guard(async()=>{if(!confirm('Replace this scene’s script with a new one?'))return;await api(`/api/projects/${P().id}/beats/${S.open}/prompts`,'POST');pollJobs()});
+const rewritePrompts=guard(async()=>{
+  const ok=await askModal({
+    title:'Rewrite this scene?',
+    ok:'Proceed',cancel:'Cancel',
+    body:`<p>The writer regenerates this scene’s shot, action, camera, dialogue, sound, and image + video prompts from its summary.</p>
+      <ul><li>Clears your prompt override and un-approves the scene</li>
+      <li><span>Keeps</span> title, cast, location, wardrobe, staging, media, and still approval</li></ul>`
+  });
+  if(!ok)return;
+  await api(`/api/projects/${P().id}/beats/${S.open}/prompts`,'POST');pollJobs();
+});
 const moveBeat=guard(async d=>{S.project=await api(`/api/projects/${P().id}/beats/${S.open}/move`,'POST',{dir:d});drawFields();drawMedia();renderBoardIf()});
 const delBeat=guard(async()=>{if(!confirm('Delete this scene?'))return;S.project=await api(`/api/projects/${P().id}/beats/${S.open}`,'DELETE');closeDrawer();renderBoardIf()});
 
