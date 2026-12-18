@@ -9,7 +9,7 @@
 :root{--bg:#0e1014;--panel:#161920;--panel2:#1d212a;--line:#2a2f3b;--text:#e9ebf1;--mute:#8b93a6;--accent:#e8a33d;--blue:#5b8def;--ok:#4cc38a;--err:#ef6461;--r:10px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;padding-bottom:64px}
+body{background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;padding-bottom:110px}
 header{display:flex;align-items:center;gap:14px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:40;flex-wrap:wrap}
 h1{font-size:16px;margin:0;letter-spacing:.5px}
 h1 b{color:var(--accent)}
@@ -60,13 +60,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .item textarea{min-height:50px;margin-top:4px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .mute{color:var(--mute)}
-#jobs{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:8px 16px;display:flex;gap:10px;overflow-x:auto;z-index:30;min-height:52px;align-items:center}
-.job{flex:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;min-width:220px;max-width:420px}
+#jobs{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;overflow-x:auto;z-index:30;min-height:96px;align-items:stretch}
+.job{flex:none;display:flex;flex-direction:column;justify-content:center;gap:2px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.35;min-width:260px;max-width:460px;min-height:76px;box-sizing:border-box}
 .job.running{border-color:var(--accent)}.job.error{border-color:var(--err)}
-.job .m{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .hd{display:flex;align-items:center;gap:6px;white-space:nowrap;min-height:1.35em}
+.job .hd .x{margin-left:auto}
+.job .m{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.35em}
 .job .m.phase{color:var(--text)}
-.bar{height:3px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
-#drawer{position:fixed;top:56px;right:0;bottom:52px;width:min(640px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:20;overflow:auto;padding:16px;display:none;box-shadow:-20px 0 40px #0008}
+.bar{height:3px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden;flex:none}.bar i{display:block;height:100%;background:var(--accent)}
+#drawer{position:fixed;top:56px;right:0;bottom:96px;width:min(640px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:20;overflow:auto;padding:16px;display:none;box-shadow:-20px 0 40px #0008}
 #drawer.open{display:block}
 #drawer .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 #drawer .hd h2{margin:0;font-size:16px;flex:1}
@@ -92,7 +94,7 @@ pre.prompt{white-space:pre-wrap;background:#08090b;border-radius:8px;padding:10p
 .maps span{color:var(--mute);font-size:12px}
 .maps select{font-size:12px}
 details summary{cursor:pointer;font-weight:600;margin:6px 0}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:70px;background:#2b1010;border:1px solid var(--err);color:#ffd5d4;padding:10px 16px;border-radius:8px;z-index:50;display:none;max-width:80%}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:112px;background:#2b1010;border:1px solid var(--err);color:#ffd5d4;padding:10px 16px;border-radius:8px;z-index:50;display:none;max-width:80%}
 /* ===== v7g look ===== */
 :root{--bg:#0a0c11;--panel:#11141b;--panel2:#171b24;--panel3:#1d2230;--line:#242a38;--line2:#2f3647;--text:#eceff6;--mute:#8e97ab;
   --accent:#ffb454;--accent2:#ff6a4d;--cyan:#4fd6e8;--ok:#4ade9a;--err:#ff6b6b;--r:12px;
@@ -176,7 +178,7 @@ a.b{display:inline-block;text-decoration:none;color:var(--text);border:1px solid
 .tg.t{background:#ffffff0c;color:var(--mute);border-color:#ffffff18}
 .badge.ok{color:var(--ok)}
 /* drawer */
-#drawer{top:60px;bottom:52px;width:min(1180px,97vw);padding:0;overflow:hidden;display:none;flex-direction:column;background:linear-gradient(180deg,#131722,#0e1118);border-left:1px solid var(--line2);box-shadow:-30px 0 60px #000c}
+#drawer{top:60px;bottom:96px;width:min(1180px,97vw);padding:0;overflow:hidden;display:none;flex-direction:column;background:linear-gradient(180deg,#131722,#0e1118);border-left:1px solid var(--line2);box-shadow:-30px 0 60px #000c}
 #drawer.open{display:flex}
 .dhd{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);flex:none}
 .dtitle{display:flex;align-items:center;gap:14px;flex:1;min-width:0}
@@ -645,16 +647,21 @@ async function pollJobs(){
   jobs.forEach(j=>{if(['done','error','cancelled'].includes(j.status)&&!S.seenDone.has(j.id)){S.seenDone.add(j.id);if(S.jobsLoaded){finished=true;if(j.kind==='editor_export'&&j.status==='done')S.dl=j.pid;if(j.status==='error')toast(`${j.label} failed: ${j.error}`)}}});
   S.jobsLoaded=true;S.jobs=jobs;
   const show=jobs.slice(-8);
-  const jobDetail=j=>{
+  const jobBody=j=>{
     const stage=(j.stage||'').trim(), msg=j.message||'';
+    let phase='', detail=msg;
     if(stage&&msg.startsWith(stage)){
-      const rest=msg.slice(stage.length).replace(/^ — /,'');
-      return `<div class="m phase" title="${esc(msg)}">${esc(stage)}</div>${rest?`<div class="m" title="${esc(msg)}">${esc(rest)}</div>`:''}`;
-    }
-    return `<div class="m" title="${esc(msg)}">${esc(msg)}</div>`;
+      phase=stage;
+      detail=msg.slice(stage.length).replace(/^ — /,'');
+    }else if(stage){phase=stage}
+    const lines=[];
+    if(phase)lines.push(`<div class="m phase" title="${esc(msg)}">${esc(phase)}</div>`);
+    if(detail)lines.push(`<div class="m" title="${esc(msg)}">${esc(detail)}</div>`);
+    else if(!phase)lines.push(`<div class="m" title="${esc(msg)}">${esc(msg)}</div>`);
+    return lines.join('');
   };
-  $('#jobs').innerHTML=show.length?show.map(j=>`<div class="job ${j.status}"><b>${esc(j.label)}</b> <span class="mute">· ${j.status}</span>${j.status==='queued'||j.status==='running'?` <button class="x" style="font-size:12px" onclick="cancelJob('${j.id}')">cancel</button>`:''}
-    ${jobDetail(j)}${j.status==='running'?`<div class="bar"><i style="width:${Math.round(j.progress*100)}%"></i></div>`:''}</div>`).join('')+`<button class="b s" style="flex:none" onclick="clearJobs()">clear</button>`:'<span class="mute">No jobs running. Image and video renders queue here and run one at a time.</span>';
+  $('#jobs').innerHTML=show.length?show.map(j=>`<div class="job ${j.status}"><div class="hd"><b>${esc(j.label)}</b> <span class="mute">· ${j.status}</span>${j.status==='queued'||j.status==='running'?` <button class="x" style="font-size:12px" onclick="cancelJob('${j.id}')">cancel</button>`:''}</div>
+    ${jobBody(j)}${j.status==='running'?`<div class="bar"><i style="width:${Math.round(j.progress*100)}%"></i></div>`:''}</div>`).join('')+`<button class="b s" style="flex:none;align-self:center" onclick="clearJobs()">clear</button>`:'<span class="mute">No jobs running. Image and video renders queue here and run one at a time.</span>';
   if(finished&&P()){
     S.project=await api('/api/projects/'+P().id);loadProjects();
     if(S.dl){const id=S.dl;S.dl=null;toast2('Export ready. Your download is starting.');location.href='/editor-export/'+id}
