@@ -196,6 +196,8 @@ def load_project(pid):
             b["link"] = "continue" if b.get("chain_prev") and b is not proj["beats"][0] else "new_shot"
         for k, v in blank_beat(id=b.get("id")).items():
             b.setdefault(k, v)
+        if not b.get("selected_image"):
+            b["still_ok"] = False  # no still → cannot be approved
     if proj.get("schema") != 4:
         upgrade_project(proj)
         save_project(proj)
@@ -2342,6 +2344,8 @@ def api_beat(pid, bid):
                     changed = True
                 if k == "selected_image" and v != b.get("selected_image") and "still_ok" not in body:
                     b["still_ok"] = False
+                if k == "still_ok" and v and not (body.get("selected_image") or b.get("selected_image")):
+                    v = False
                 b[k] = v
                 if k == "refs":
                     b["refs_manual"] = True
@@ -2447,7 +2451,7 @@ def api_next_still(pid):
     """One still at a time: the first scene whose still the user has not approved yet."""
     proj = load_project(pid)
     for i, b in enumerate(proj["beats"]):
-        if b.get("still_ok"):
+        if b.get("still_ok") and b.get("selected_image"):
             continue
         if b.get("images"):
             raise ApiError(f"Scene {i + 1} has a still waiting for your OK. Open it, pick the take you like and press "

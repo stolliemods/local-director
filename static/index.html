@@ -477,7 +477,7 @@ function renderBoard(){
   const secs=p.beats.reduce((t,b)=>t+beatSecs(b),0),unwritten=p.beats.filter(b=>!b.action&&!b.prompt_override&&!b.legacy_prompt).length;
   const mv=p.beats.filter(b=>b.shot_size).length;
   $('#main').innerHTML=`<div class="toolbar2">
-    <div class="ttl"><b>${esc(p.title||p.name)}</b><span class="mute">${p.beats.length} scenes · about ${Math.floor(secs/60)}m ${secs%60}s · ${p.beats.filter(b=>b.approved).length} approved · ${p.beats.filter(b=>b.still_ok).length} stills approved · ${p.beats.filter(b=>b.videos.length).length} with video</span></div><div class="sp"></div>
+    <div class="ttl"><b>${esc(p.title||p.name)}</b><span class="mute">${p.beats.length} scenes · about ${Math.floor(secs/60)}m ${secs%60}s · ${p.beats.filter(b=>b.approved).length} approved · ${p.beats.filter(b=>b.still_ok&&b.selected_image).length} stills approved · ${p.beats.filter(b=>b.videos.length).length} with video</span></div><div class="sp"></div>
     <button class="b" onclick="addScene()">+ Scene</button>
     <details class="menu"><summary class="b">Tools ▾</summary><div class="pop">
       <button onclick="stagingPlan()">🎬 Plan positions and shots${mv?' again':''}</button>
@@ -499,7 +499,7 @@ function renderBoard(){
     const bj=beatJobs(b.id);
     const thumb=b.selected_video?`<video src="${media('videos',b.selected_video)}#t=0.1" muted preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>`:b.selected_image?`<img src="${media('images',b.selected_image)}" loading="lazy">`:(b.action||b.legacy_prompt?'not rendered yet':'no script yet');
     return `<div class="scene ${S.open===b.id?'open':''}" onclick="openBeat('${b.id}')"><div class="thumb">${thumb}
-      <span class="num">${i+1}${b.link==='continue'&&i?' ↳':''}</span><div class="badges">${bj.length?`<span class="badge run">⏳ ${esc(bj[0].kind)}</span>`:''}${isStale(i)?'<span class="badge w">previous changed</span>':''}${b.approved?'<span class="badge ok">✓ approved</span>':''}${b.still_ok?'<span class="badge ok">still ✓</span>':''}${b.videos.length?`<span class="badge v">🎬 ${b.videos.length}</span>`:''}</div></div>
+      <span class="num">${i+1}${b.link==='continue'&&i?' ↳':''}</span><div class="badges">${bj.length?`<span class="badge run">⏳ ${esc(bj[0].kind)}</span>`:''}${isStale(i)?'<span class="badge w">previous changed</span>':''}${b.approved?'<span class="badge ok">✓ approved</span>':''}${b.still_ok&&b.selected_image?'<span class="badge ok">still ✓</span>':''}${b.videos.length?`<span class="badge v">🎬 ${b.videos.length}</span>`:''}</div></div>
       <div class="t"><b>${esc(b.title)}</b><div class="tags">${tagChips(b)}</div><span>${esc(b.dialogue||b.summary)}</span></div></div>`}).join('')}</div>`;
 }
 const rewriteImages=guard(async()=>{if(!confirm('Rewrite the image prompt of every scene for the image model chosen in Setup? Dialogue, video prompts and the camera stay as they are.'))return;await api(`/api/projects/${P().id}/rewrite-images`,'POST');pollJobs()});
@@ -686,7 +686,7 @@ const selVid=guard(async f=>{const b=curBeat();S.project=await api(`/api/project
 const viewRender=()=>{const b=curBeat();if(!b)return;b._view='render';drawMedia()};
 const delMedia=guard(async f=>{if(!confirm('Delete this file?'))return;S.project=await api(`/api/projects/${P().id}/beats/${S.open}/media`,'DELETE',{file:f});drawMedia();renderBoardIf()});
 const uploadImg=guard(async inp=>{const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);S.project=await api(`/api/projects/${P().id}/beats/${S.open}/upload-image`,'POST',fd);inp.value='';toast2('Image added. This clip will now open on it.');openBeat(S.open)});
-const approveStill=guard(async()=>{const b=curBeat();const on=!b.still_ok;S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{still_ok:on});drawMedia();renderBoardIf();if(on){const nx=P().beats.findIndex(x=>!x.still_ok);toast2(nx>=0?`Still approved. Next: scene ${nx+1}. Use Tools, “Make the next still”.`:'Every still is approved. Now render the clips.')}});
+const approveStill=guard(async()=>{const b=curBeat();if(!b||!b.selected_image)return;const on=!b.still_ok;S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{still_ok:on});drawMedia();renderBoardIf();if(on){const nx=P().beats.findIndex(x=>!(x.still_ok&&x.selected_image));toast2(nx>=0?`Still approved. Next: scene ${nx+1}. Use Tools, “Make the next still”.`:'Every still is approved. Now render the clips.')}});
 const nextStill=guard(async()=>{const r=await api(`/api/projects/${P().id}/next-still`,'POST',{});toast2(`Making the still for scene ${r.scene}. Open it when it finishes, then approve it.`);pollJobs();openBeat(P().beats[r.scene-1].id)});
 const genImg=guard(async n=>{await api(`/api/projects/${P().id}/beats/${S.open}/image`,'POST',{count:n});pollJobs()});
 const genVid=guard(async be=>{if(document.activeElement)document.activeElement.blur();await new Promise(r=>setTimeout(r,250));const b=curBeat();if(b){b._view='render';const v=$('#dMedia .stage video');if(v){try{v.pause()}catch(e){}}}await api(`/api/projects/${P().id}/beats/${S.open}/video`,'POST',{backend:be,seconds:beatSecs(curBeat())});toast2('Video queued. It runs one at a time after any earlier ComfyUI jobs.');drawMedia();pollJobs()});
