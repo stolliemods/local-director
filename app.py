@@ -6,6 +6,7 @@ Start with start.bat (Windows) or `python app.py`.
 import copy
 import io
 import json
+import logging
 import math
 import os
 import queue
@@ -2439,6 +2440,21 @@ def api_mapping(slot):
 
 
 # --------------------------------------------------------------------------- main
+class _QuietPollAccess(logging.Filter):
+    """Hide the UI's high-frequency poll GETs from the Werkzeug access log."""
+
+    _SKIP = re.compile(r'"GET /api/(?:jobs|status)(?:\?[^ ]*)? HTTP/')
+
+    def filter(self, record):
+        try:
+            msg = record.getMessage()
+        except Exception:
+            return True
+        return self._SKIP.search(msg) is None
+
+
+logging.getLogger("werkzeug").addFilter(_QuietPollAccess())
+
 for _lane in LANES:
     threading.Thread(target=worker, args=(_lane,), daemon=True).start()
 
