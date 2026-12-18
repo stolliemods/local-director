@@ -2579,6 +2579,8 @@ def job_public(j):
                              "error", "created")}
     out["stage"] = j.get("stage") or ""
     started, ended = j.get("started"), j.get("ended")
+    if started is not None:
+        out["started"] = float(started)
     if ended is not None and started is not None:
         out["duration"] = max(0.0, round(float(ended) - float(started), 1))
     return out

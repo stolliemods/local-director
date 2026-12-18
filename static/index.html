@@ -764,6 +764,27 @@ const editorExport=guard(async()=>{await api(`/api/projects/${P().id}/editor-exp
 const addShot=guard(async()=>{const r=await api(`/api/projects/${P().id}/beats/${S.open}/add-shot`,'POST');S.project=r;const nid=r._new_beat;renderBoardIf();if(nid)openBeat(nid);toast2('Shot added after this one, in the same place with the same people and positions. Say what happens in it.')});
 
 /* ---------- JOBS ---------- */
+const fmtDur=(s,live=false)=>{
+  if(s==null||!(s>=0))return '';
+  const n=live?Math.max(0,Math.floor(s)):(s<10?Number(s.toFixed(1)):Math.round(s));
+  if(n<60)return (live||Number.isInteger(n)?String(n):n.toFixed(1))+'s';
+  const m=Math.floor(n/60),r=Math.round(n%60);
+  return r?`${m}m ${r}s`:`${m}m`;
+};
+let jobTick=null;
+const tickJobClocks=()=>{
+  const now=Date.now()/1000;
+  document.querySelectorAll('#jobs .jclock[data-started]').forEach(el=>{
+    const started=+el.dataset.started;
+    if(!(started>0))return;
+    el.textContent=fmtDur(Math.max(0,now-started),true);
+  });
+};
+const armJobTick=jobs=>{
+  const need=(jobs||[]).some(j=>j.status==='running'&&j.started);
+  if(need&&!jobTick)jobTick=setInterval(tickJobClocks,1000);
+  if(!need&&jobTick){clearInterval(jobTick);jobTick=null}
+};
 async function pollJobs(){
   let jobs;try{jobs=await api('/api/jobs')}catch{return}
   const active=jobs.filter(j=>j.status==='queued'||j.status==='running');
@@ -771,12 +792,6 @@ async function pollJobs(){
   jobs.forEach(j=>{if(['done','error','cancelled'].includes(j.status)&&!S.seenDone.has(j.id)){S.seenDone.add(j.id);if(S.jobsLoaded){finished=true;if(j.kind==='editor_export'&&j.status==='done')S.dl=j.pid;if(j.status==='error')toast(`${j.label} failed: ${j.error}`)}}});
   S.jobsLoaded=true;S.jobs=jobs;
   const show=jobs.slice(-8);
-  const fmtDur=s=>{
-    if(s==null||!(s>=0))return '';
-    if(s<60)return (s<10?s.toFixed(1):Math.round(s))+'s';
-    const m=Math.floor(s/60),r=Math.round(s%60);
-    return r?`${m}m ${r}s`:`${m}m`;
-  };
   const jobBody=j=>{
     const stage=(j.stage||'').trim(), msg=j.message||'';
     let phase='', detail=msg;
@@ -790,11 +805,18 @@ async function pollJobs(){
     else if(!phase)lines.push(`<div class="m" title="${esc(msg)}">${esc(msg)}</div>`);
     return lines.join('');
   };
+  const now=Date.now()/1000;
   $('#jobs').innerHTML=show.length?show.map(j=>{
-    const dur=(j.status==='done'||j.status==='error'||j.status==='cancelled')?fmtDur(j.duration):'';
+    let dur='';
+    if(j.status==='running'&&j.started){
+      dur=`<span class="jclock" data-started="${j.started}">${esc(fmtDur(Math.max(0,now-j.started),true))}</span>`;
+    }else if(j.status==='done'||j.status==='error'||j.status==='cancelled'){
+      dur=fmtDur(j.duration);
+    }
     return `<div class="job ${j.status}"><div class="hd"><b>${esc(j.label)}</b> <span class="mute">· ${j.status}${dur?` · ${dur}`:''}</span>${j.status==='queued'||j.status==='running'?` <button class="x" style="font-size:12px" onclick="cancelJob('${j.id}')">cancel</button>`:''}</div>
     ${jobBody(j)}${j.status==='running'?`<div class="bar"><i style="width:${Math.round(j.progress*100)}%"></i></div>`:''}</div>`;
   }).join('')+`<button class="b s" style="flex:none;align-self:center" onclick="clearJobs()">clear</button>`:'<span class="mute">No jobs running. Image and video renders queue here and run one at a time.</span>';
+  armJobTick(jobs);tickJobClocks();
   if(finished&&P()){
     S.project=await api('/api/projects/'+P().id);loadProjects();
     if(S.dl){const id=S.dl;S.dl=null;toast2('Export ready. Your download is starting.');location.href='/editor-export/'+id}
