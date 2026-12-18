@@ -374,8 +374,10 @@ def worker(lane):
         job, fn = q.get()
         if job["cancel"] or job["status"] == "cancelled":
             job["status"] = "cancelled"
+            job["ended"] = time.time()
             continue
         job["status"] = "running"
+        job["started"] = time.time()
         job["stage"] = ""
         job["message"] = "Starting"
         try:
@@ -384,15 +386,18 @@ def worker(lane):
             job["progress"] = 1.0
             job["stage"] = ""
             job["message"] = "Done"
+            job["ended"] = time.time()
         except Cancelled:
             job["status"] = "cancelled"
             job["stage"] = ""
             job["message"] = "Cancelled"
+            job["ended"] = time.time()
         except Exception as e:  # noqa
             job["status"] = "error"
             job["error"] = str(e)
             job["stage"] = ""
             job["message"] = str(e)
+            job["ended"] = time.time()
 
 
 # --------------------------------------------------------------------------- ComfyUI
@@ -2573,6 +2578,9 @@ def job_public(j):
     out = {k: j[k] for k in ("id", "lane", "kind", "label", "pid", "bid", "status", "message", "progress",
                              "error", "created")}
     out["stage"] = j.get("stage") or ""
+    started, ended = j.get("started"), j.get("ended")
+    if ended is not None and started is not None:
+        out["duration"] = max(0.0, round(float(ended) - float(started), 1))
     return out
 
 
@@ -2592,6 +2600,7 @@ def api_job_cancel(jid):
         j["status"] = "cancelled"
         j["stage"] = ""
         j["message"] = "Cancelled"
+        j["ended"] = time.time()
     return jsonify(job_public(j))
 
 
