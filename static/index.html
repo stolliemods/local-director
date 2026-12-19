@@ -612,7 +612,7 @@ function drawFields(){
       <details><summary>Scene card</summary>${CARD.map(([k,l])=>`<label>${l}</label><input data-card="${k}" value="${esc(card[k])}">`).join('')}
         <div class="hint">After editing the card, press “Rewrite this scene”.</div></details></div></details>
     <details class="dacc" data-dk="prompts" ${op('prompts',false)}><summary>Prompts <span class="sum">what the video and image models receive</span></summary><div class="dbody">
-     <details id="dPromptBox"><summary>MiniMax prompt that will be sent</summary><pre class="prompt" id="dPrompt">…</pre>
+     <details id="dPromptBox" open><summary>MiniMax prompt that will be sent</summary><pre class="prompt" id="dPrompt">…</pre>
       <label>Your own prompt instead (leave empty to use the one above)</label><textarea data-f="prompt_override" style="min-height:70px">${esc(b.prompt_override)}</textarea></details>
     <details open><summary>Still image / LTX</summary>
       <label>Image prompt <button class="b s" onclick="copyP('image_prompt')">copy</button></label><textarea data-f="image_prompt" style="min-height:100px">${esc(b.image_prompt)}</textarea>
