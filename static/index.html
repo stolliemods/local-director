@@ -83,12 +83,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .take.slot{display:flex;align-items:center;justify-content:center;background:#1a1408;border-style:dashed;color:var(--accent);font:600 11px/1.2 "Sora",sans-serif;text-align:center;padding:6px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .err{color:var(--err)}
-.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.libitem{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:5px}.libitem img{width:100%;height:150px;object-fit:cover;object-position:top;border-radius:6px}.libitem .x{position:absolute;right:8px;top:6px;color:#fff;text-shadow:0 0 4px #000}.libitem input,.libitem select{font-size:12px;padding:4px 6px}.row2{display:flex;gap:5px}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.libitem{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:5px}.libitem img{width:100%;height:150px;object-fit:cover;object-position:top;border-radius:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-drag:none}.libitem.dragging img{cursor:grabbing}.libitem .x{position:absolute;right:8px;top:6px;color:#fff;text-shadow:0 0 4px #000}.libitem .rep{position:absolute;left:8px;top:6px;background:#000a;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700;cursor:pointer}.libitem input,.libitem select{font-size:12px;padding:4px 6px}.row2{display:flex;gap:5px}
+.libtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.libtools .hint{margin:0}
+.libitem.dragging{opacity:.45}.libitem.drop{outline:2px solid var(--accent)}
 .cast{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:800px){.cast{grid-template-columns:1fr}}
 .cast .item{display:flex;gap:12px}.face{width:96px;height:120px;border-radius:8px;object-fit:cover;background:#0a0b0e;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:11px;text-align:center}
 .cast label{margin:6px 0 2px}.badge.ok{color:var(--ok)}.badge.w{color:var(--accent)}
 .check{display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px}.check input{width:auto}
 pre.prompt{white-space:pre-wrap;background:#08090b;border-radius:8px;padding:10px;font-size:12px;max-height:340px;overflow:auto}
+.promptwrap{position:relative}
+.promptwrap textarea.prompt,textarea.ownprompt{display:block;width:100%;height:340px;min-height:70px;max-height:none;resize:vertical;white-space:pre-wrap;background:#08090b;border:0;border-radius:8px;padding:10px 64px 10px 10px;font:12px/1.45 "Figtree","Segoe UI",system-ui,sans-serif;color:var(--text);overflow:auto}
+textarea.ownprompt{padding:10px;background:var(--panel2);border:1px solid var(--line)}
+.promptacts{position:absolute;top:6px;right:22px;display:flex;gap:4px;z-index:1}
+.promptacts .b{background:#12151cee;padding:2px 7px;font-size:11px;line-height:1.3}
 .warn{background:#2a2110;border:1px solid #6b5420;border-radius:8px;padding:8px 10px;font-size:12px;margin:8px 0}
 .hint{color:var(--mute);font-size:12px}
 .maps{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;align-items:center;margin-top:8px}
@@ -181,6 +188,8 @@ a.b{display:inline-block;text-decoration:none;color:var(--text);border:1px solid
 /* drawer (scene blowup panel) */
 #drawer{top:60px;bottom:96px;width:var(--drawer-w,min(1180px,97vw));max-width:97vw;padding:0;overflow:hidden;display:none;flex-direction:column;background:linear-gradient(180deg,#131722,#0e1118);border-left:1px solid var(--line2);box-shadow:-30px 0 60px #000c}
 #drawer.open{display:flex}
+html.scene-open,html.scene-open body{overflow:hidden}
+#drawer .dleft,#drawer .dright,#drawer.narrow .dgrid,#drawer pre.prompt,#drawer textarea{overscroll-behavior:contain}
 #drawer.full{left:0;right:0;top:0;bottom:0;width:100%!important;max-width:none;z-index:45;border-left:0}
 #drawer.narrow .dgrid{grid-template-columns:1fr;overflow:auto}
 #drawer.narrow .dsplit{display:none}
@@ -230,9 +239,10 @@ a.b{display:inline-block;text-decoration:none;color:var(--text);border:1px solid
 .bodies{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
 .bimgs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
 .bimg{position:relative;width:46px;height:70px;border-radius:6px;overflow:hidden;border:1px solid var(--line2)}
-.bimg img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:0}
-.bimg i{position:absolute;left:0;bottom:0;right:0;background:#000b;font:700 10px/14px "Sora",sans-serif;text-align:center;font-style:normal;color:var(--accent)}
+.bimg img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:0;cursor:zoom-in}
+.bimg i{position:absolute;left:0;bottom:0;right:0;background:#000b;font:700 10px/14px "Sora",sans-serif;text-align:center;font-style:normal;color:var(--accent);cursor:zoom-in}
 .bimg .x{position:absolute;right:0;top:-2px;color:#fff;text-shadow:0 0 4px #000}
+.bimg .rep{position:absolute;left:0;top:0;background:#000b;color:#fff;font-size:10px;line-height:14px;padding:0 3px;cursor:pointer}
 .addbody{cursor:pointer;margin:0;display:inline-block;text-align:center;white-space:nowrap;flex:none}
 .bodies .row2{display:flex;gap:6px;align-items:center}.bodies .row2 select{flex:1;min-width:0}
 select.outfit-sel{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
@@ -248,6 +258,27 @@ select.outfit-sel{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 #modal .mbox li{margin:0 0 6px}
 #modal .mbox li span{color:var(--mute)}
 #modal .macts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#modal .mbox.wide{width:min(760px,100%);max-height:min(86vh,860px);display:flex;flex-direction:column}
+#modal .rlist{overflow:auto;display:flex;flex-direction:column;gap:12px;margin:0 0 14px;padding-right:4px}
+#modal .rfield{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#12151c}
+#modal .rfield b{display:block;margin:0 0 8px;font:700 13px/1.3 "Sora",sans-serif}
+#modal .rpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#modal .rpair span{display:block;color:var(--mute);font-size:11px;margin:0 0 4px}
+#modal .rpair pre{margin:0;white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;font:12.5px/1.45 "Figtree",sans-serif;max-height:180px;overflow:auto}
+@media(max-width:700px){#modal .rpair{grid-template-columns:1fr}}
+#imgBlow{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:28px;background:#05070ae6;backdrop-filter:blur(8px)}
+#imgBlow.open{display:flex}
+#imgBlow img{max-width:min(96vw,1200px);max-height:90vh;object-fit:contain;border-radius:10px;box-shadow:var(--shadow);background:#0a0b0e}
+#imgBlow .x{position:absolute;top:14px;right:18px;font-size:28px;color:#fff;line-height:1}
+#refCheck{position:fixed;z-index:65;width:min(360px,calc(100vw - 24px));background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);display:none;flex-direction:column}
+#refCheck.open{display:flex}
+#refCheck .rchd{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:move;user-select:none}
+#refCheck .rchd b{flex:1;font:700 13px/1.3 "Sora",sans-serif}
+#refCheck .rcbody{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+#refCheck .hint{margin:0}
+#refCheck label.check{align-items:flex-start}
+#refCheck label.check input{margin-top:3px}
+#refCheck .macts{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
 </style>
 </head>
 <body>
@@ -269,9 +300,18 @@ select.outfit-sel{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 <div id="jobs"></div>
 <div id="toast"></div>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden></div>
+<div id="imgBlow" hidden onclick="if(event.target===this)closeImgBlow()"><button class="x" type="button" onclick="closeImgBlow()" title="Close">×</button><img alt=""></div>
+<div id="refCheck" role="dialog" aria-labelledby="refCheckTitle">
+  <div class="rchd" id="refCheckDrag"><b id="refCheckTitle">After this picture replace</b><button class="x" type="button" onclick="closeRefCheck()" title="Close without completing">×</button></div>
+  <div class="rcbody">
+    <p class="hint" id="refCheckLead"></p>
+    <div id="refCheckItems"></div>
+    <div class="macts"><button class="b s" type="button" onclick="closeRefCheck()">Close</button><button class="b s p" type="button" onclick="completeRefCheck()">Complete</button></div>
+  </div>
+</div>
 
 <script>
-const S={project:null,projects:[],jobs:[],status:{},config:null,tab:'story',open:null,wf:{},seenDone:new Set()};
+const S={project:null,projects:[],jobs:[],status:{},config:null,tab:'story',open:null,wf:{},seenDone:new Set(),rewriteReview:null};
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,method='GET',body){
@@ -296,6 +336,40 @@ function askModal({title,body,ok='Proceed',cancel='Cancel'}){
     document.addEventListener('keydown',onKey);
     requestAnimationFrame(()=>m.querySelector('[data-a="yes"]').focus());
   });
+}
+const REWRITE_FIELDS=[['shot','Shot'],['action','Action'],['camera','Camera'],['dialogue','Dialogue'],['sound','Sound'],['image_prompt','Image prompt'],['video_prompt','Video prompt'],['prompt_override','Your own prompt'],['approved','Approved'],['review_note','Checker note']];
+function rewriteSnap(b){
+  const out={};
+  REWRITE_FIELDS.forEach(([k])=>out[k]=b&&b[k]!=null?b[k]:'');
+  return out;
+}
+function rewriteText(v){
+  if(v===true)return 'Yes';
+  if(v===false)return 'No';
+  const t=String(v??'').trim();
+  return t||'(empty)';
+}
+function rewriteChanges(before,after){
+  return REWRITE_FIELDS.filter(([k])=>rewriteText(before[k])!==rewriteText(after[k])).map(([k,label])=>({label,before:rewriteText(before[k]),after:rewriteText(after[k])}));
+}
+function showRewriteReview(changes){
+  const m=$('#modal');
+  const finish=()=>{m.classList.remove('open');m.hidden=true;m.onclick=null;document.removeEventListener('keydown',onKey)};
+  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();finish()}};
+  const body=changes.length?`<div class="rlist">${changes.map(c=>`<div class="rfield"><b>${esc(c.label)}</b><div class="rpair"><div><span>Before</span><pre>${esc(c.before)}</pre></div><div><span>After</span><pre>${esc(c.after)}</pre></div></div></div>`).join('')}</div>`:`<p>The rewrite finished. None of the reviewed fields changed.</p>`;
+  m.innerHTML=`<div class="mbox wide" role="document"><h3 id="modalTitle">Rewrite review</h3><p>These scene fields changed.</p>${body}<div class="macts"><button class="b p" type="button" data-a="close">Close</button></div></div>`;
+  m.hidden=false;m.classList.add('open');
+  m.onclick=e=>{if(e.target===m)finish()};
+  m.querySelector('[data-a="close"]').onclick=finish;
+  document.addEventListener('keydown',onKey);
+  requestAnimationFrame(()=>m.querySelector('[data-a="close"]').focus());
+}
+function maybeShowRewriteReview(){
+  const job=S.rewriteReview;if(!job||!job.ready||!P())return;
+  const beat=P().beats.find(b=>b.id===job.bid);
+  S.rewriteReview=null;
+  if(!beat)return;
+  showRewriteReview(rewriteChanges(job.before,rewriteSnap(beat)));
 }
 const P=()=>S.project;
 const media=(k,f)=>`/media/${P().id}/${k}/${encodeURIComponent(f)}`;
@@ -424,16 +498,79 @@ function bodiesBox(r){
   const outs=costumeFor(r.name), letters=Object.keys(outs);
   const L=letters.length?letters:['A','B','C','D'];
   return `<div class="bodies"><div class="hint" title="Full-length photo in the exact outfit. The headshot gives the face, this photo gives the clothes.">Full-length outfit photos</div>
-    <div class="bimgs">${(r.bodies||[]).map(b=>{const Ltr=b.outfit||'any', desc=(outs[Ltr]||'');const tip=desc?`Outfit ${Ltr}: ${desc}`:`Outfit ${Ltr}`;return `<div class="bimg" title="${esc(tip)}"><img src="${media('refs',b.file)}"><i title="${esc(tip)}">${esc(desc?`${Ltr}: ${desc}`:Ltr)}</i><button class="x" onclick="delBody('${r.id}','${b.file}')">×</button></div>`}).join('')}</div>
+    <div class="bimgs">${(r.bodies||[]).map(b=>{const Ltr=b.outfit||'any', desc=(outs[Ltr]||'');const tip=desc?`Outfit ${Ltr}: ${desc}`:`Outfit ${Ltr}`;return `<div class="bimg" title="${esc(tip)}"><img src="${media('refs',b.file)}" alt="" onclick="openImgBlow(this.src)"><i title="${esc(tip)}" onclick="openImgBlow(this.parentElement.querySelector('img').src)">${esc(desc?`${Ltr}: ${desc}`:Ltr)}</i><label class="rep" title="Replace this outfit photo" onclick="event.stopPropagation()">↻<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="replaceBody('${r.id}','${b.file}',this)"></label><button class="x" onclick="event.stopPropagation();delBody('${r.id}','${b.file}')">×</button></div>`}).join('')}</div>
     <div class="row2"><select id="bo_${r.id}" class="outfit-sel" title="Which outfit is this photo?">${outfitOpts(outs,'',L)}<option value="">any outfit</option></select>
     <label class="b s addbody">+ Add<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="addBody('${r.id}',this)"></label></div></div>`;
 }
+function openImgBlow(src){const b=$('#imgBlow');if(!b||!src)return;b.querySelector('img').src=src;b.hidden=false;b.classList.add('open')}
+function closeImgBlow(){const b=$('#imgBlow');if(!b)return;b.classList.remove('open');b.hidden=true;b.querySelector('img').removeAttribute('src')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#imgBlow')&&$('#imgBlow').classList.contains('open'))closeImgBlow()});
 const addBody=guard(async(rid,inp)=>{const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);fd.append('outfit',$('#bo_'+rid).value);S.project=await api(`/api/projects/${P().id}/refs/${rid}/body`,'POST',fd);renderStory();toast2('Full-length photo added. Scenes that wear this outfit now use it for the clothes.')});
+function scenesUsingRef(rid){return (P().beats||[]).map((b,i)=>b.refs&&b.refs.includes(rid)?i+1:0).filter(Boolean)}
+function scenesUsingOutfit(rid,outfit){
+  const r=(P().refs||[]).find(x=>x.id===rid);if(!r)return [];
+  const letter=String(outfit||'').toUpperCase();
+  return (P().beats||[]).map((b,i)=>{
+    if(!(b.refs||[]).includes(rid))return 0;
+    const worn=Object.entries(b.outfits||{}).find(([n])=>n.toLowerCase()===String(r.name||'').toLowerCase());
+    if(!letter)return i+1;
+    return worn&&String(worn[1]||'').toUpperCase()===letter?i+1:0;
+  }).filter(Boolean);
+}
+function refCheckItems(kind,r,outfit){
+  const scenes=kind==='outfit'?scenesUsingOutfit(r.id,outfit):scenesUsingRef(r.id);
+  const sceneText=scenes.length?`Scenes ${scenes.join(', ')}`:'No scenes currently tick this reference';
+  if(kind==='outfit')return [
+    ['outfit',`Check the outfit letter is still right for this photo${outfit?` (${outfit})`:''}.`],
+    ['scenes',`Note which scenes need a new still: ${sceneText}.`],
+    ['stills','Remake stills for those scenes if the old clothes are already rendered.'],
+    ['clips','Remake clips that used those old stills, if the picture should change.'],
+    ['prompts','Leave written prompts as they are unless the costume text should change. The outfit picture wins when they differ.']
+  ];
+  const look=r.kind==='person'||r.kind==='group';
+  return [
+    ...(look?[['look','Update Look if it still describes the old photo. Ideogram and Krea use Look, not the picture.']]:[]),
+    ['prompts','Check written image and video prompts if they describe the old face, clothes, or place.'],
+    ['scenes',`Note which scenes need a new still: ${sceneText}.`],
+    ['stills','Remake stills for those scenes if the old picture is already rendered.'],
+    ['clips','Remake clips that used those old stills or the old reference picture.'],
+    ['ticks','Confirm the scene reference ticks are still the ones you want.']
+  ];
+}
+function showRefCheck(kind,rid,outfit){
+  const r=(P().refs||[]).find(x=>x.id===rid);if(!r)return;
+  const box=$('#refCheck'), items=refCheckItems(kind,r,outfit);
+  $('#refCheckTitle').textContent=kind==='outfit'?`After replacing ${r.name}'s outfit photo`:`After replacing ${r.name}`;
+  $('#refCheckLead').textContent='Tick each item yourself when you have done it. Complete or Close can be used with boxes still unticked.';
+  $('#refCheckItems').innerHTML=items.map(([k,t])=>`<label class="check"><input type="checkbox" data-ck="${k}"> ${esc(t)}</label>`).join('');
+  box.hidden=false;box.classList.add('open');
+  if(!box.style.left){box.style.left=Math.max(12,window.innerWidth-380)+'px';box.style.top='80px'}
+}
+function closeRefCheck(){const box=$('#refCheck');if(!box)return;box.classList.remove('open');box.hidden=true}
+function completeRefCheck(){closeRefCheck();toast2('Replace checklist marked complete.')}
+(function wireRefCheckDrag(){
+  const box=$('#refCheck'), hd=$('#refCheckDrag');if(!box||!hd)return;
+  hd.addEventListener('pointerdown',e=>{
+    if(e.button||e.target.closest('button'))return;
+    const r=box.getBoundingClientRect(), dx=e.clientX-r.left, dy=e.clientY-r.top;
+    hd.setPointerCapture(e.pointerId);
+    const move=ev=>{
+      const left=Math.min(window.innerWidth-box.offsetWidth-8,Math.max(8,ev.clientX-dx));
+      const top=Math.min(window.innerHeight-48,Math.max(8,ev.clientY-dy));
+      box.style.left=left+'px';box.style.top=top+'px';
+    };
+    const up=()=>{hd.releasePointerCapture(e.pointerId);hd.removeEventListener('pointermove',move);hd.removeEventListener('pointerup',up)};
+    hd.addEventListener('pointermove',move);hd.addEventListener('pointerup',up);
+  });
+})();
+const replaceRef=guard(async(rid,inp)=>{const f=inp.files[0];inp.value='';if(!f)return;const fd=new FormData();fd.append('file',f);S.project=await api(`/api/projects/${P().id}/refs/${rid}/file`,'POST',fd);renderStory();showRefCheck('ref',rid)});
+const replaceBody=guard(async(rid,fn,inp)=>{const f=inp.files[0];inp.value='';if(!f)return;const outfit=((P().refs.find(x=>x.id===rid)||{}).bodies||[]).find(b=>b.file===fn);const fd=new FormData();fd.append('file',f);S.project=await api(`/api/projects/${P().id}/refs/${rid}/body/${fn}`,'POST',fd);renderStory();showRefCheck('outfit',rid,outfit&&outfit.outfit)});
 const delBody=guard(async(rid,fn)=>{S.project=await api(`/api/projects/${P().id}/refs/${rid}/body/${fn}`,'DELETE');renderStory()});
 function refsCard(){
   const p=P();
   return `<div class="card" data-acc="cast"><h2>Headshot &amp; scene references <small>add every character (one photo per age) and place, then click which ones go into each scene</small></h2>
-  <div class="lib">${p.refs.map(r=>`<div class="libitem"><img src="${media('refs',r.file)}"><button class="x" onclick="delRef('${r.id}')">×</button>
+  <div class="libtools"><button class="b s" type="button" onclick="sortRefs('name')">Sort A–Z</button><button class="b s" type="button" onclick="sortRefs('sex')">Sort by sex</button><button class="b s" type="button" onclick="restoreDragOrder()">Saved order</button><span class="hint">Click a photo to enlarge it. Drag the photo to reorder. That order is saved. Saved order brings it back after Sort A–Z or Sort by sex. Sort by sex groups female, then male, then anyone without a sex, and uses A–Z inside each group.</span></div>
+  <div class="lib">${p.refs.map(r=>`<div class="libitem" data-rid="${r.id}"><img src="${media('refs',r.file)}" alt="" title="Click to enlarge, drag to reorder" draggable="false"><label class="rep" title="Replace this picture" onclick="event.stopPropagation()">Replace<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="replaceRef('${r.id}',this)"></label><button class="x" onclick="delRef('${r.id}')">×</button>
     <input data-r="${r.id}" data-k="name" value="${esc(r.name)}">
     <select data-r="${r.id}" data-k="kind">${opts(KINDS,r.kind)}</select>
     ${r.kind==='place'?'':`<div class="row2"><select data-r="${r.id}" data-k="age" title="Age in this photo">${opts(AGEOPTS,r.age)}</select><select data-r="${r.id}" data-k="who" title="Female / male">${opts(WHO,r.who||'')}</select></div>`}
@@ -448,7 +585,86 @@ function refsCard(){
     <div><label>Female / male</label><select id="r_who">${opts(WHO,'')}</select></div>
     <div><label>Image</label><input id="r_file" type="file" accept="image/*"></div>
     <div style="flex:0"><button class="b" onclick="addRef()">Add</button></div></div>
-  <div class="hint">For a childhood photo, use the same name again and choose age “child”. <b>Group photo:</b> one picture with several people. List them left to right; scenes where all of them appear then use only that one picture.</div></div>`;
+  <div class="hint">For a childhood photo, use the same name again and choose age “child”. <b>Group photo:</b> one picture with several people. List them left to right; scenes where all of them appear then use only that one picture. <b>Replace</b> swaps the picture and keeps the same reference, so scene ticks stay. Written prompts do not rewrite themselves. Existing stills and clips keep the old picture until you remake them. If the Look line still describes the old photo, update it — Ideogram and Krea use Look, not the photo.</div></div>`;
+}
+function refNameKey(r){return String(r.name||'').trim()}
+function refSexRank(r){
+  if(r.kind==='place')return 3;
+  const w=String(r.who||'').toLowerCase();
+  if(w==='woman'||w==='female')return 0;
+  if(w==='man'||w==='male')return 1;
+  return 2;
+}
+function compareRefName(a,b){
+  return refNameKey(a).localeCompare(refNameKey(b),undefined,{sensitivity:'base',numeric:true})
+    ||String(a.age||'').localeCompare(String(b.age||''),undefined,{sensitivity:'base'});
+}
+async function saveRefOrder(ids,rememberDrag){
+  S.project=await api(`/api/projects/${P().id}/refs`,'PUT',{ids,remember_drag:!!rememberDrag});
+  renderStory();
+}
+const sortRefs=guard(async mode=>{
+  const refs=[...P().refs];
+  if(mode==='sex')refs.sort((a,b)=>refSexRank(a)-refSexRank(b)||compareRefName(a,b));
+  else refs.sort(compareRefName);
+  await saveRefOrder(refs.map(r=>r.id));
+  toast2(mode==='sex'?'References sorted by sex, then A–Z.':'References sorted A–Z.');
+});
+function savedDragIds(){
+  const have=new Set(P().refs.map(r=>r.id));
+  const kept=(P().refs_drag_order||[]).filter(id=>have.has(id));
+  const extra=P().refs.map(r=>r.id).filter(id=>!kept.includes(id));
+  return kept.concat(extra);
+}
+const restoreDragOrder=guard(async()=>{
+  if(!(P().refs_drag_order||[]).length){toast('Drag the cards to save an order first.');return}
+  await saveRefOrder(savedDragIds());
+  toast2('Restored the saved drag-and-drop order.');
+});
+function wireRefDrag(){
+  const lib=document.querySelector('.lib');if(!lib)return;
+  lib.querySelectorAll('.libitem').forEach(item=>{
+    const img=item.querySelector('img');if(!img)return;
+    img.addEventListener('pointerdown',e=>{
+      if(e.button)return;
+      e.preventDefault();
+      const dragId=item.dataset.rid, src=img.src, x0=e.clientX, y0=e.clientY;
+      let dragged=false;
+      try{img.setPointerCapture(e.pointerId)}catch(err){}
+      const clear=()=>{lib.querySelectorAll('.libitem').forEach(el=>el.classList.remove('dragging','drop'))};
+      const move=ev=>{
+        if(!dragged&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;
+        dragged=true;
+        item.classList.add('dragging');
+        lib.querySelectorAll('.libitem.drop').forEach(el=>el.classList.remove('drop'));
+        const hit=document.elementFromPoint(ev.clientX,ev.clientY);
+        const over=hit&&hit.closest('.libitem');
+        if(over&&over.dataset.rid!==dragId)over.classList.add('drop');
+      };
+      const up=guard(async ev=>{
+        document.removeEventListener('pointermove',move);
+        document.removeEventListener('pointerup',up);
+        document.removeEventListener('pointercancel',up);
+        try{img.releasePointerCapture(e.pointerId)}catch(err){}
+        const hit=document.elementFromPoint(ev.clientX,ev.clientY);
+        const over=hit&&hit.closest('.libitem');
+        const target=over&&over.dataset.rid;
+        clear();
+        if(!dragged){openImgBlow(src);return}
+        if(!target||target===dragId)return;
+        const next=[...lib.querySelectorAll('.libitem')].map(el=>el.dataset.rid);
+        const from=next.indexOf(dragId), to=next.indexOf(target);
+        if(from<0||to<0||from===to)return;
+        next.splice(from,1);
+        next.splice(to,0,dragId);
+        await saveRefOrder(next,true);
+        toast2('Drag order saved.');
+      });
+      document.addEventListener('pointermove',move);
+      document.addEventListener('pointerup',up);
+      document.addEventListener('pointercancel',up);
+    });
+  });
 }
 function wireRefs(){
   const rk=$('#r_kind');if(rk){const sh=()=>{$('#r_mwrap').style.display=rk.value==='group'?'':'none'};rk.onchange=sh;sh()}
@@ -456,6 +672,7 @@ function wireRefs(){
     S.project=await api(`/api/projects/${P().id}/refs/${el.dataset.r}`,'PATCH',{[el.dataset.k]:el.value});
     if(el.dataset.k==='kind')renderStory();
   }));
+  wireRefDrag();
 }
 function selRefs(b){return P().refs.filter(r=>b.refs.includes(r.id)&&r.kind!=='place')}
 function ageJump(a,b){const g=x=>x==='young adult'?'adult':x;return selRefs(b).some(r=>selRefs(a).some(q=>q.name.toLowerCase()===r.name.toLowerCase()&&g(q.age)!==g(r.age)))}
@@ -515,12 +732,61 @@ const refsOnly=guard(async()=>{if(!confirm('Set every scene to start from refere
 const exportAll=guard(async()=>{const r=await api(`/api/projects/${P().id}/export`,'POST');await api(`/api/projects/${P().id}/open-folder`,'POST',{export:true});toast2(`Exported ${r.videos} clips + storyboard to ${r.path}`)});
 
 /* ---------- SCENE DRAWER ---------- */
-function openBeat(id){S.open=id;$('#drawer').classList.add('open');drawFields();drawMedia();document.querySelectorAll('.scene').forEach(el=>el.classList.toggle('open',el.getAttribute('onclick')===`openBeat('${id}')`))}
-function closeDrawer(){S.open=null;const d=$('#drawer');d.classList.remove('open','full','narrow');document.querySelectorAll('.scene.open').forEach(el=>el.classList.remove('open'))}
+function setBoardScrollLock(on){
+  const root=document.documentElement,body=document.body;
+  if(on){
+    if(!root.classList.contains('scene-open')){
+      S.boardY=window.scrollY||root.scrollTop||body.scrollTop||0;
+      body.style.position='fixed';
+      body.style.top=`-${S.boardY}px`;
+      body.style.left='0';
+      body.style.right='0';
+      body.style.width='100%';
+      root.classList.add('scene-open');
+    }
+    return;
+  }
+  if(!root.classList.contains('scene-open'))return;
+  root.classList.remove('scene-open');
+  body.style.position='';
+  body.style.top='';
+  body.style.left='';
+  body.style.right='';
+  body.style.width='';
+  window.scrollTo(0,S.boardY||0);
+}
+function drawerCanScroll(el,dx,dy){
+  while(el&&el.id!=='drawer'){
+    const st=getComputedStyle(el),ox=st.overflowX,oy=st.overflowY;
+    const yOk=/(auto|scroll|overlay)/.test(oy)&&el.scrollHeight>el.clientHeight+1;
+    const xOk=/(auto|scroll|overlay)/.test(ox)&&el.scrollWidth>el.clientWidth+1;
+    if(yOk&&((dy<0&&el.scrollTop>0)||(dy>0&&el.scrollTop+el.clientHeight<el.scrollHeight-1)))return true;
+    if(xOk&&((dx<0&&el.scrollLeft>0)||(dx>0&&el.scrollLeft+el.clientWidth<el.scrollWidth-1)))return true;
+    el=el.parentElement;
+  }
+  return false;
+}
+function openBeat(id){S.open=id;$('#drawer').classList.add('open');setBoardScrollLock(true);drawFields();drawMedia();document.querySelectorAll('.scene').forEach(el=>el.classList.toggle('open',el.getAttribute('onclick')===`openBeat('${id}')`))}
+function closeDrawer(){S.open=null;const d=$('#drawer');d.classList.remove('open','full','narrow');document.querySelectorAll('.scene.open').forEach(el=>el.classList.remove('open'));setBoardScrollLock(false)}
+document.addEventListener('wheel',e=>{
+  const d=$('#drawer');
+  if(!d||!d.classList.contains('open')||e.ctrlKey||!d.contains(e.target))return;
+  if(drawerCanScroll(e.target,e.deltaX,e.deltaY))return;
+  e.preventDefault();
+},{passive:false});
+let drawerPointer=false;
+document.addEventListener('pointerdown',e=>{
+  drawerPointer=!!(e.target.closest&&e.target.closest('#drawer'));
+},true);
 document.addEventListener('click',e=>{
+  const startedInDrawer=drawerPointer;
+  drawerPointer=false;
+  if(startedInDrawer)return;
   const d=$('#drawer');
   if(!d||!d.classList.contains('open')||d.classList.contains('full'))return;
-  if(e.target.closest('#drawer,#jobs,header,#modal,#toast,.scene,button,a,input,select,textarea,summary,label,.menu'))return;
+  const hit=document.elementFromPoint(e.clientX,e.clientY);
+  if(hit&&hit.closest('#drawer,#jobs,header,#modal,#toast,#refCheck,#imgBlow,.scene,button,a,input,select,textarea,summary,label,.menu'))return;
+  if(e.target.closest('#drawer,#jobs,header,#modal,#toast,#refCheck,#imgBlow,.scene,button,a,input,select,textarea,summary,label,.menu'))return;
   if(!e.target.closest('#main')&&e.target!==document.body)return;
   const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#drawer'))ae.blur();
   closeDrawer();
@@ -602,6 +868,7 @@ function drawFields(){
     <details class="dacc" data-dk="shot" ${op('shot',false)}><summary>Shot &amp; staging <span class="sum">${esc(tagText(b))}</span></summary><div class="dbody">
       <div class="row"><div><label>Size</label><select data-f="shot_size" title="${esc(TIP_SIZE[b.shot_size]||'Shot size')}">${stOpts(ST_SIZES,b.shot_size||'',TIP_SIZE)}</select></div><div><label>Angle</label><select data-f="angle" title="${esc(TIP_ANGLE[b.angle]||'Camera angle')}">${stOpts(ST_ANGLES,b.angle||'',TIP_ANGLE)}</select></div>
         <div><label>Type</label><select data-f="shot_type" title="${esc(TIP_TYPE[b.shot_type]||'Shot type')}">${stOpts(ST_TYPES,b.shot_type||'',TIP_TYPE)}</select></div><div><label>Camera move</label><select data-f="move" title="${esc(TIP_MOVE[b.move]||'Camera move')}">${stOpts(ST_MOVES,b.move||'',TIP_MOVE)}</select></div></div>
+    ${(()=>{const places=P().refs.filter(r=>(b.refs||[]).includes(r.id)&&r.kind==='place');return places.length?`<div class="hint">Place in this clip: ${places.map(r=>esc(r.name)).join(', ')}</div>`:''})()}
     ${Object.keys(b.blocking||{}).length?`<label>Who is where. The same in every shot of the scene; a change carries on to the later shots</label>${Object.entries(b.blocking).map(([n,x])=>`<div class="row" data-block="${esc(n)}"><div><label>${esc(n)}</label><select data-bk="side">${stOpts(ST_SIDES,x.side)}</select></div><div><label>Depth</label><select data-bk="depth">${stOpts(ST_DEPTHS,x.depth)}</select></div><div><label>Facing</label><select data-bk="facing">${stOpts(ST_FACING,x.facing)}</select></div><div><label>Pose</label><input data-bk="pose" value="${esc(x.pose||'')}"></div></div>`).join('')}`:''}
       <label>Camera (free text, added to the video prompt)</label><input data-f="camera" value="${esc(b.camera)}">
       <label>Sound</label><input data-f="sound" value="${esc(b.sound)}"></div></details>
@@ -612,8 +879,8 @@ function drawFields(){
       <details><summary>Scene card</summary>${CARD.map(([k,l])=>`<label>${l}</label><input data-card="${k}" value="${esc(card[k])}">`).join('')}
         <div class="hint">After editing the card, press “Rewrite this scene”.</div></details></div></details>
     <details class="dacc" data-dk="prompts" ${op('prompts',false)}><summary>Prompts <span class="sum">what the video and image models receive</span></summary><div class="dbody">
-     <details id="dPromptBox" open><summary>MiniMax prompt that will be sent</summary><pre class="prompt" id="dPrompt">…</pre>
-      <label>Your own prompt instead (leave empty to use the one above)</label><textarea data-f="prompt_override" style="min-height:70px">${esc(b.prompt_override)}</textarea></details>
+     <details id="dPromptBox" open><summary>MiniMax prompt that will be sent</summary><div class="promptwrap"><div class="promptacts"><button class="b s" type="button" id="dPromptCopy" title="Copy this prompt">Copy</button></div><textarea class="prompt" id="dPrompt" readonly>…</textarea></div></details>
+      <details id="dOwnPrompt" open><summary>Your own prompt instead (leave empty to use the one above)</summary><textarea class="ownprompt" data-f="prompt_override">${esc(b.prompt_override)}</textarea></details>
     <details><summary>Still image / LTX</summary>
       <label>Image prompt <button class="b s" onclick="copyP('image_prompt')">copy</button></label><textarea data-f="image_prompt" style="min-height:100px">${esc(b.image_prompt)}</textarea>
       <details id="sBox" ontoggle="if(this.open)loadStill()"><summary>Exactly what the still image model receives (${imgModelName()})</summary><div id="sPics" class="hint"></div><pre class="prompt" id="sPrompt" style="white-space:pre-wrap">…</pre><button class="b s" onclick="loadStill()">↻ Refresh</button></details>
@@ -641,10 +908,13 @@ function drawFields(){
   document.querySelectorAll('#drawer [data-card]').forEach(el=>el.onchange=guard(async()=>{
     const c={...(curBeat().scene_card||{}),[el.dataset.card]:el.value};
     S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{scene_card:c})}));
+  if($('#dPromptCopy'))$('#dPromptCopy').onclick=copyDPrompt;
   drawRefs();loadPrompt();if($('#drawer .dright'))$('#drawer .dright').scrollTop=keepL;
   wireDrawerResize();
 }
-const loadPrompt=guard(async()=>{const id=S.open;if(!id)return;const r=await api(`/api/projects/${P().id}/beats/${id}/h3-prompt`);if(S.open===id&&$('#dPrompt')){$('#dPrompt').textContent=r.prompt||r.problem;const w=r.problem||r.warning;$('#dWarn').innerHTML=w?`<div class="warn">${esc(w)}</div>`:''}});
+function promptText(el){return el?(el.value!=null?el.value:el.textContent)||'':''}
+function copyDPrompt(){navigator.clipboard.writeText(promptText($('#dPrompt')));toast2('Copied.')}
+const loadPrompt=guard(async()=>{const id=S.open;if(!id)return;const r=await api(`/api/projects/${P().id}/beats/${id}/h3-prompt`);if(S.open===id&&$('#dPrompt')){$('#dPrompt').value=r.prompt||r.problem||'';const w=r.problem||r.warning;$('#dWarn').innerHTML=w?`<div class="warn">${esc(w)}</div>`:''}});
 function drawRefs(){
   const b=curBeat();if(!b||!$('#dRefs'))return;
   $('#dRefs').innerHTML=P().refs.map(r=>`<div class="chip ${b.refs.includes(r.id)?'on':''}" onclick="toggleRef('${r.id}')"><img src="${media('refs',r.file)}">${esc(r.name)}${r.kind!=='place'&&r.age!=='adult'?` <small>(${esc(r.age)})</small>`:''}</div>`).join('')||'<span class="mute">Add references on the Story tab.</span>';
@@ -652,7 +922,7 @@ function drawRefs(){
 const toggleRef=guard(async rid=>{const b=curBeat(),r=P().refs.find(x=>x.id===rid);let refs;
   if(b.refs.includes(rid))refs=b.refs.filter(x=>x!==rid);
   else{const same=P().refs.filter(x=>r.kind!=='place'&&x.kind!=='place'&&x.name.toLowerCase()===r.name.toLowerCase()).map(x=>x.id);refs=[...b.refs.filter(x=>!same.includes(x)),rid]}
-  S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{refs});drawRefs();drawMedia();renderBoardIf();loadPrompt()});
+  S.project=await api(`/api/projects/${P().id}/beats/${b.id}`,'PATCH',{refs});drawFields();drawMedia();renderBoardIf();loadPrompt()});
 function drawMedia(){
   const b=curBeat();if(!b||!$('#dMedia'))return;
   const i=P().beats.indexOf(b);
@@ -707,7 +977,10 @@ const rewritePrompts=guard(async()=>{
       <li><span>Keeps</span> title, cast, location, wardrobe, staging, media, and still approval</li></ul>`
   });
   if(!ok)return;
-  await api(`/api/projects/${P().id}/beats/${S.open}/prompts`,'POST');pollJobs();
+  const beat=curBeat();
+  const job=await api(`/api/projects/${P().id}/beats/${S.open}/prompts`,'POST');
+  S.rewriteReview={jobId:job.id,bid:beat.id,before:rewriteSnap(beat),ready:false};
+  pollJobs();
 });
 const moveBeat=guard(async d=>{S.project=await api(`/api/projects/${P().id}/beats/${S.open}/move`,'POST',{dir:d});drawFields();drawMedia();renderBoardIf()});
 const delBeat=guard(async()=>{if(!confirm('Delete this scene?'))return;S.project=await api(`/api/projects/${P().id}/beats/${S.open}`,'DELETE');closeDrawer();renderBoardIf()});
@@ -839,7 +1112,7 @@ async function pollJobs(){
   let jobs;try{jobs=await api('/api/jobs')}catch{return}
   const active=jobs.filter(j=>j.status==='queued'||j.status==='running');
   let finished=false;
-  jobs.forEach(j=>{if(['done','error','cancelled'].includes(j.status)&&!S.seenDone.has(j.id)){S.seenDone.add(j.id);if(S.jobsLoaded){finished=true;if(j.kind==='editor_export'&&j.status==='done')S.dl=j.pid;if(j.status==='error')toast(`${j.label} failed: ${j.error}`)}}});
+  jobs.forEach(j=>{if(['done','error','cancelled'].includes(j.status)&&!S.seenDone.has(j.id)){S.seenDone.add(j.id);if(S.jobsLoaded){finished=true;if(j.kind==='editor_export'&&j.status==='done')S.dl=j.pid;if(j.status==='error')toast(`${j.label} failed: ${j.error}`);if(S.rewriteReview&&j.id===S.rewriteReview.jobId){if(j.status==='done')S.rewriteReview.ready=true;else S.rewriteReview=null}}}});
   S.jobsLoaded=true;S.jobs=jobs;
   const show=jobs.slice(-8);
   const jobBody=j=>{
@@ -872,6 +1145,7 @@ async function pollJobs(){
     if(S.dl){const id=S.dl;S.dl=null;toast2('Export ready. Your download is starting.');location.href='/editor-export/'+id}
     if(S.tab==='board')renderBoard();else if(S.tab==='score'&&!document.activeElement.matches('input,textarea'))renderScore();else if(S.tab==='story'&&!document.activeElement.matches('input,textarea'))renderStory();
     if(S.open){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#drawer')&&ae.matches('input,textarea')))drawFields();drawMedia()}
+    maybeShowRewriteReview();
   }else if(S.open)drawMedia();
 }
 const cancelJob=guard(async id=>{await api(`/api/jobs/${id}/cancel`,'POST');pollJobs()});

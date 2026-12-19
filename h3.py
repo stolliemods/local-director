@@ -175,6 +175,36 @@ def _who(c):
     return who
 
 
+def unticked_person_names(proj, members):
+    """Library people who are not ticked for this clip, including group members."""
+    ticked = [c["name"] for c in members if c.get("kind") != "place"]
+    names = []
+    for r in proj.get("refs") or []:
+        if r.get("kind") == "place":
+            continue
+        raw = [n for n, _ in split_members(r.get("members"))] if r.get("kind") == "group" else [r.get("name")]
+        for name in raw:
+            name = (name or "").strip()
+            if name and not any(same_person(name, t) for t in ticked) and name not in names:
+                names.append(name)
+    return names
+
+
+def omit_unticked_names(text, names, ticked):
+    """Drop unticked people from prompt text. Stored scene fields are left unchanged."""
+    out = str(text or "")
+    labels = []
+    ticked_first = {t.split()[0].lower() for t in ticked if t.split()}
+    for name in names:
+        labels.append(name)
+        first = name.split()[0] if name.split() else ""
+        if first and first.lower() not in ticked_first:
+            labels.append(first)
+    for label in sorted(set(labels), key=len, reverse=True):
+        out = re.sub(rf"(?<!\w){re.escape(label)}(?!\w)", "", out, flags=re.I)
+    return re.sub(r"[ \t]{2,}", " ", out).strip()
+
+
 def compose_prompt(proj, beat, members, continued, frame_picture):
     """Build the six-section MiniMax H3 full-reference prompt.
 
@@ -182,6 +212,8 @@ def compose_prompt(proj, beat, members, continued, frame_picture):
     """
     files = member_files(members)
     people = [c for c in members if c.get("kind") != "place"]
+    unticked = unticked_person_names(proj, members)
+    ticked_names = [c["name"] for c in people]
     firsts = [c["name"].split()[0].lower() for c in people if c["name"].split()]
     tags = {}
     for i, c in enumerate(members):
@@ -223,7 +255,7 @@ def compose_prompt(proj, beat, members, continued, frame_picture):
     task = "keyframe completion + reference generation" if continued and frame_picture else "reference generation"
     head = ["subject_definitions:", *defs, "",
             "summary:",
-            f"[{task}] {tagged(beat.get('summary') or beat.get('title') or 'A single scene').rstrip('.')}. "
+            f"[{task}] {tagged(omit_unticked_names(beat.get('summary') or beat.get('title') or 'A single scene', unticked, ticked_names)).rstrip('.')}. "
             f"The scene features {present or 'the described setting'}.", "",
             "retention_analysis:", *keep, ""]
 
@@ -242,6 +274,8 @@ def compose_prompt(proj, beat, members, continued, frame_picture):
     speakers = {}
     spoken = []
     for speaker, note, words in lines:
+        if any(same_person(speaker, name) for name in unticked):
+            continue
         sid = speakers.setdefault(speaker.lower(), f"S{len(speakers) + 1}")
         tag = next((t for n, t in tags.items() if n.lower() == speaker.lower()), None) or \
             next((f"<Subject {i + 1}>" for i, c in enumerate(members)
@@ -254,7 +288,7 @@ def compose_prompt(proj, beat, members, continued, frame_picture):
         lang = proj.get("language") or "Hindi"
         spoken.append(f"{who}{manner} says, <d>[{lang}] {words}</d>")
 
-    action = tagged(beat.get("action") or beat.get("summary") or "").strip()
+    action = tagged(omit_unticked_names(beat.get("action") or beat.get("summary") or "", unticked, ticked_names)).strip()
     if not action:
         raise RuntimeError("This scene has no action description yet. Write the script first.")
     opening = f"The shot begins from <Picture {frame_picture}>. " if continued and frame_picture else ""

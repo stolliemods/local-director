@@ -201,6 +201,8 @@ def load_project(pid):
     if proj.get("schema") != 4:
         upgrade_project(proj)
         save_project(proj)
+    elif ensure_clip_blocking(proj):
+        save_project(proj)
     return proj
 
 
@@ -348,6 +350,43 @@ def assign_refs(proj):
             if hit:
                 picked.append(hit["id"])
         b["refs"] = picked
+
+
+def clip_cast(proj, beat):
+    """People and places ticked for this clip. A group photo counts as each person in it."""
+    people, places = [], []
+    by_id = {r["id"]: r for r in proj.get("refs", [])}
+    for rid in beat.get("refs") or []:
+        r = by_id.get(rid)
+        if not r:
+            continue
+        if r.get("kind") == "place":
+            name = staging.shown(r.get("name"))
+            if name and name not in places:
+                places.append(name)
+            continue
+        names = [n for n, _ in h3.split_members(r.get("members"))] if r.get("kind") == "group" else [r.get("name")]
+        for name in names:
+            name = staging.shown(name)
+            if name and not any(h3.same_person(name, x) for x in people):
+                people.append(name)
+    return people, places
+
+
+def ensure_clip_blocking(proj):
+    """Keep Shot & staging rows for the people ticked on the clip. Unticked people are removed."""
+    changed = False
+    for b in proj.get("beats", []):
+        people, _places = clip_cast(proj, b)
+        blk = dict(b.get("blocking") or {})
+        kept = {n: x for n, x in blk.items() if any(h3.same_person(n, p) for p in people)}
+        missing = [n for n in people if not any(h3.same_person(n, k) for k in kept)]
+        if missing:
+            kept.update(staging._default_blocking(missing, len(kept)))
+        if kept != blk:
+            b["blocking"] = kept
+            changed = True
+    return changed
 
 
 # --------------------------------------------------------------------------- jobs
@@ -2347,6 +2386,7 @@ def api_beat(pid, bid):
                 b[k] = v
                 if k == "refs":
                     b["refs_manual"] = True
+                    ensure_clip_blocking(p)
                 if k == "seconds":
                     try:
                         b["seconds"] = max(2, min(30, int(float(v)))) if str(v).strip() else ""
@@ -2596,6 +2636,8 @@ def api_ref_add(pid):
     def add(p):
         p["refs"].append({"id": rid, "name": name, "file": fn, "kind": "person", "age": "adult", "who": "",
                           "look": "", **info})
+        if p.get("refs_drag_order"):
+            p["refs_drag_order"] = [x for x in p["refs_drag_order"] if x != rid] + [rid]
         assign_refs(p)
     update_project(pid, add)
     return jsonify(load_project(pid))
@@ -2606,6 +2648,26 @@ def ref_info(data):
     if out.get("kind") not in (None, "person", "place", "group") or out.get("age") not in (None, *h3.AGES):
         raise ApiError("unknown reference type or age")
     return out
+
+
+@app.route("/api/projects/<pid>/refs", methods=["PUT"])
+def api_refs_reorder(pid):
+    """Save a new display order for headshot and scene references. Scene ticks stay on the same ids."""
+    body = request.get_json(force=True) or {}
+    ids = body.get("ids")
+    if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):
+        raise ApiError("Send the reference ids in the new order.")
+
+    def op(p):
+        current = [r["id"] for r in p["refs"]]
+        if sorted(ids) != sorted(current) or len(ids) != len(set(ids)):
+            raise ApiError("The new order must list every reference once.")
+        by_id = {r["id"]: r for r in p["refs"]}
+        p["refs"] = [by_id[i] for i in ids]
+        if body.get("remember_drag"):
+            p["refs_drag_order"] = list(ids)
+    update_project(pid, op)
+    return jsonify(load_project(pid))
 
 
 @app.route("/api/projects/<pid>/refs/<rid>", methods=["PATCH"])
@@ -2621,6 +2683,31 @@ def api_ref_edit(pid, rid):
             raise ApiError("reference not found", 404)
         r.update(info)
         assign_refs(p)
+    update_project(pid, op)
+    return jsonify(load_project(pid))
+
+
+@app.route("/api/projects/<pid>/refs/<rid>/file", methods=["POST"])
+def api_ref_replace(pid, rid):
+    """Swap the picture for an existing reference. The id stays the same, so scene ticks stay."""
+    f = request.files.get("file")
+    ext = Path(f.filename or "").suffix.lower() if f else ""
+    if not f or ext not in IMG_EXT:
+        raise ApiError("Choose a png / jpg / webp image.")
+    load_project(pid)
+    fn = f"{rid}{uuid.uuid4().hex[:5]}{ext}"
+    dest = media_dir(pid, "refs") / fn
+    f.save(dest)
+
+    def op(p):
+        r = next((x for x in p["refs"] if x["id"] == rid), None)
+        if not r:
+            dest.unlink(missing_ok=True)
+            raise ApiError("reference not found", 404)
+        old = r.get("file")
+        r["file"] = fn
+        if old and old != fn:
+            (media_dir(pid, "refs") / Path(old).name).unlink(missing_ok=True)
     update_project(pid, op)
     return jsonify(load_project(pid))
 
@@ -2651,6 +2738,31 @@ def api_ref_body_add(pid, rid):
     return jsonify(load_project(pid))
 
 
+@app.route("/api/projects/<pid>/refs/<rid>/body/<fn>", methods=["POST"])
+def api_ref_body_replace(pid, rid, fn):
+    """Swap one full-length outfit photo. The outfit letter stays the same."""
+    f = request.files.get("file")
+    ext = Path(f.filename or "").suffix.lower() if f else ""
+    if not f or ext not in IMG_EXT:
+        raise ApiError("Choose a png / jpg / webp full-length photo.")
+    load_project(pid)
+    new_fn = f"{rid}_body{uuid.uuid4().hex[:5]}{ext}"
+    dest = media_dir(pid, "refs") / new_fn
+    f.save(dest)
+    old = Path(fn).name
+
+    def op(p):
+        r = next((x for x in p["refs"] if x["id"] == rid), None)
+        body = next((b for b in (r or {}).get("bodies") or [] if b.get("file") == old), None)
+        if not r or not body:
+            dest.unlink(missing_ok=True)
+            raise ApiError("outfit photo not found", 404)
+        body["file"] = new_fn
+        (media_dir(pid, "refs") / old).unlink(missing_ok=True)
+    update_project(pid, op)
+    return jsonify(load_project(pid))
+
+
 @app.route("/api/projects/<pid>/refs/<rid>/body/<fn>", methods=["DELETE"])
 def api_ref_body_del(pid, rid, fn):
     def op(p):
@@ -2671,6 +2783,8 @@ def api_ref_del(pid, rid):
             for b in r.get("bodies") or []:
                 (media_dir(pid, "refs") / b["file"]).unlink(missing_ok=True)
         p["refs"] = [x for x in p["refs"] if x["id"] != rid]
+        if p.get("refs_drag_order"):
+            p["refs_drag_order"] = [x for x in p["refs_drag_order"] if x != rid]
         for b in p["beats"]:
             b["refs"] = [x for x in b["refs"] if x != rid]
     update_project(pid, op)
