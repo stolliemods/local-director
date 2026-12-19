@@ -614,7 +614,7 @@ function drawFields(){
     <details class="dacc" data-dk="prompts" ${op('prompts',false)}><summary>Prompts <span class="sum">what the video and image models receive</span></summary><div class="dbody">
      <details id="dPromptBox" open><summary>MiniMax prompt that will be sent</summary><pre class="prompt" id="dPrompt">…</pre>
       <label>Your own prompt instead (leave empty to use the one above)</label><textarea data-f="prompt_override" style="min-height:70px">${esc(b.prompt_override)}</textarea></details>
-    <details open><summary>Still image / LTX</summary>
+    <details><summary>Still image / LTX</summary>
       <label>Image prompt <button class="b s" onclick="copyP('image_prompt')">copy</button></label><textarea data-f="image_prompt" style="min-height:100px">${esc(b.image_prompt)}</textarea>
       <details id="sBox" ontoggle="if(this.open)loadStill()"><summary>Exactly what the still image model receives (${imgModelName()})</summary><div id="sPics" class="hint"></div><pre class="prompt" id="sPrompt" style="white-space:pre-wrap">…</pre><button class="b s" onclick="loadStill()">↻ Refresh</button></details>
       <label>LTX video prompt</label><textarea data-f="video_prompt">${esc(b.video_prompt)}</textarea>
